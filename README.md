@@ -12,7 +12,7 @@ cd EnchantedWorld
 mkdir build && cd build
 cmake .. -G Ninja
 ninja
-./EnchantedGarden.exe
+./EnchantedWorld.exe
 ```
 
 If CMake complains that the cache belongs to another folder, delete `build/` and run the commands again.
@@ -78,7 +78,7 @@ CG_ALGORITHMS.md  every computer-graphics algorithm and where it is used
 Screenshot mode, for the report:
 
 ```bash
-./EnchantedGarden --shot 40 out.ppm --hour 12 --scene station --simulate 10
+./EnchantedWorld --shot 40 out.ppm --hour 12 --scene station --simulate 10
 ```
 
 The `--scene` value can be `garden`, `playground`, `station`, `hospital` or `inside`. `--shot -1` renders the title screen.
