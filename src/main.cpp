@@ -8,11 +8,12 @@
 // Keys:   SPACE  pause / resume          R        restart (back to the title screen, score is kept)
 //         0..5   jump to a stage (0 = title)        <- / ->  skip -2 s / +2 s
 //         O      view culling on / off   T        TEST: cycle day/afternoon/evening/night
+//         9      3D Lab (test stage of the 3D foundation: F shading, G fog, P projection, C culling)
 //         ESC    quit
 //
 // Test options (single frame, then exit):
-//   EnchantedGarden --shot <seconds> <file.ppm> [--hour H] [--scene garden|playground|station|hospital|inside]
-//                   [--hub] [--click X Y]
+//   EnchantedWorld --shot <seconds> <file.ppm> [--hour H] [--scene garden|playground|station|hospital|inside|lab3d|fair] [--fair SPEC]
+//                   [--hub] [--click X Y] [--key FGPC]
 
 #include <GL/glew.h>
 #include <GLFW/glfw3.h>
@@ -21,6 +22,7 @@
 #include <cstdio>
 #include <algorithm>
 #include <cstdlib>
+#include <cctype>
 #include <iostream>
 #include <vector>
 
@@ -37,6 +39,9 @@
 #include "ui.h"
 #include "font.h"
 #include "game.h"
+#include "lab3d.h"
+#include "fair3d.h"
+#include "fairlogic.h"
 
 using namespace std;
 
@@ -162,7 +167,10 @@ static void renderFrame(GLFWwindow* window, double now)
 
     if (scenes::isIntroOrGarden())
     {
-        if (s.gardenBlend < 1.0f) drawMountainScene(s);         // stages 1-4 (village side)
+        if (s.gardenBlend < 1.0f)                               // stages 1-4 (village side)
+        {
+            drawMountainScene(s);
+        }
 
         if (s.gardenBlend > 0.0f)                               // stages 4-6 (garden side)
         {
@@ -208,11 +216,20 @@ static void keyCallback(GLFWwindow* window, int key, int, int action, int)
     if (action != GLFW_PRESS) return;
     const double now = glfwGetTime();
 
+    if (scenes::current == SceneId::Lab3D) lab3d::key(key);    // F / G / P / C toggles
+    if (scenes::current == SceneId::Fair) fair3d::key(key);    // V: view
     switch (key)
     {
     case GLFW_KEY_ESCAPE:
-        glfwSetWindowShouldClose(window, GLFW_TRUE);
+        // Esc: close the prize shelf if it is open; on the title screen or in the village hub it
+        // quits the game; anywhere else (a scene, the fair, the film) it goes back to the village
+        if (inventory::isOpen()) inventory::close();
+        else if (scenes::current == SceneId::Fair && fair3d::consumesEsc()) {}
+        else if (getAnimState().waiting || scenes::atVillageHub(getAnimState())) glfwSetWindowShouldClose(window, GLFW_TRUE);
+        else scenes::goToVillage(now);
         break;
+    case GLFW_KEY_EQUAL:
+    case GLFW_KEY_KP_ADD: game::add(game::Where::Fair, 100, "TEST: +100 points"); break;   // testing the fair
     case GLFW_KEY_SPACE:  toggleAnimation(); break;
     case GLFW_KEY_R:      scenes::restartFromBeginning(now); break;
     case GLFW_KEY_0:      scenes::current = SceneId::Intro; jumpToPhase(PHASE_TITLE, now); break;
@@ -221,8 +238,9 @@ static void keyCallback(GLFWwindow* window, int key, int, int action, int)
     case GLFW_KEY_3:      scenes::current = SceneId::Intro; jumpToPhase(PHASE_JOURNEY, now); break;
     case GLFW_KEY_4:      scenes::current = SceneId::Intro; jumpToPhase(PHASE_GARDEN_REVEAL, now); break;
     case GLFW_KEY_5:      scenes::current = SceneId::Intro; jumpToPhase(PHASE_LIVING_GARDEN, now); break;
-    case GLFW_KEY_LEFT:   seekAnimation(-2.0, now); break;
-    case GLFW_KEY_RIGHT:  seekAnimation(2.0, now); break;
+    case GLFW_KEY_9:      scenes::current = SceneId::Lab3D; break;               // 3D Lab (test stage)
+    case GLFW_KEY_LEFT:   if (scenes::current != SceneId::Fair) seekAnimation(-2.0, now); break;   // (in the fair: walking)
+    case GLFW_KEY_RIGHT:  if (scenes::current != SceneId::Fair) seekAnimation(2.0, now); break;
     case GLFW_KEY_O:      gfx::cullingEnabled = !gfx::cullingEnabled; break;
     case GLFW_KEY_T:      theme::cycleOverride(); break;
     case GLFW_KEY_H:      gardensim::toggleHud(); break;
@@ -234,6 +252,7 @@ int main(int argc, char** argv)
 {
     // optional test options (see top of file)
     bool        shotMode = false, openHub = false, doClick = false;
+    string      keysToPress, fairSpec;                          // --fair "walk:0,30,0 ride:ferris:10 ..." (tests)
     double      shotTime = 0.0;
     const char* shotFile = "shot.ppm";
     float       testHour = -1.0f, clickX = 0.0f, clickY = 0.0f;
@@ -253,6 +272,8 @@ int main(int argc, char** argv)
         else if (a == "--repeat" && i + 1 < argc)   { repeat = atoi(argv[++i]); }
         else if (a == "--cursor" && i + 2 < argc) { haveCursor = true; curX = (float)atof(argv[i + 1]); curY = (float)atof(argv[i + 2]); i += 2; }
         else if (a == "--hub")                   { openHub = true; }
+        else if (a == "--key" && i + 1 < argc)   { keysToPress += argv[++i]; }
+        else if (a == "--fair" && i + 1 < argc)  { fairSpec = argv[++i]; }
         else if (a == "--click" && i + 2 < argc) { doClick = true; clickX = (float)atof(argv[i + 1]); clickY = (float)atof(argv[i + 2]); i += 2; }
     }
 
@@ -265,7 +286,8 @@ int main(int argc, char** argv)
     glfwWindowHint(GLFW_CONTEXT_VERSION_MAJOR, 2);
     glfwWindowHint(GLFW_CONTEXT_VERSION_MINOR, 1);
     glfwWindowHint(GLFW_SAMPLES, 4);                            // smooth edges (MSAA)
-    glfwWindowHint(GLFW_STENCIL_BITS, 8);                       // stencil masks (pond reflections)
+    glfwWindowHint(GLFW_STENCIL_BITS, 8);
+    glfwWindowHint(GLFW_DEPTH_BITS, 24);                        // z-buffer for the 3D scenes                       // stencil masks (pond reflections)
 
     GLFWwindow* window = glfwCreateWindow(START_W, START_H, "Enchanted Garden", NULL, NULL);
     if (window == NULL)
@@ -278,6 +300,7 @@ int main(int argc, char** argv)
     glfwMakeContextCurrent(window);
     glfwSwapInterval(1);                                        // vsync
     glfwSetKeyCallback(window, keyCallback);
+    fair3d::setWindow(window);
     glfwSetMouseButtonCallback(window, mouseButtonCallback);
 
     glewExperimental = GL_TRUE;
@@ -317,8 +340,16 @@ int main(int argc, char** argv)
             else if (sc == "station")    scenes::current = SceneId::Station;
             else if (sc == "hospital")   scenes::current = SceneId::HospitalOutside;
             else if (sc == "inside")     scenes::current = SceneId::HospitalInside;
+            else if (sc == "lab3d")      scenes::current = SceneId::Lab3D;
+            else if (sc == "fair")       scenes::current = SceneId::Fair;
         }
         if (openHub) scenes::goToVillage(glfwGetTime());
+        for (char ch : keysToPress)
+        {
+            if (scenes::current == SceneId::Lab3D) lab3d::key(std::toupper((unsigned char)ch));
+        }
+        if (scenes::current == SceneId::Fair) { fair3d::enter(0.0); fair3d::testSetup("nohelp sim:3"); }
+        if (!fairSpec.empty()) { if (scenes::current != SceneId::Fair) { scenes::current = SceneId::Fair; fair3d::enter(0.0); fair3d::testSetup("nohelp sim:3"); } fair3d::testSetup(fairSpec.c_str()); }
         if (simSeconds > 0.0)                                   // run the garden simulation forward (for tests)
         {
             ui::mouse.valid = haveCursor; ui::mouse.x = curX; ui::mouse.y = curY;
@@ -335,6 +366,7 @@ int main(int argc, char** argv)
             for (int r = 0; r < repeat; r++)                    // --repeat N: N clicks, 0.5 s apart
             {
                 ui::mouse.valid = true; ui::mouse.x = clickX; ui::mouse.y = clickY; ui::mouse.pressed = true;
+                if (scenes::current == SceneId::Lab3D || scenes::current == SceneId::Fair) renderFrame(window, shotTime);   // 3D picking needs one drawn frame
                 if (scenes::atVillageHub(getAnimState()))       // village hub: draw once so the hovered place is known
                 {
                     renderFrame(window, shotTime);
@@ -393,6 +425,9 @@ int main(int argc, char** argv)
             startFilm(now);
             ui::mouse.pressed = false;                          // this click does nothing else
         }
+        // the prize shelf is a modal window: the scene underneath gets no clicks while it is open
+        const ui::Mouse realMouse = ui::mouse;
+        if (inventory::isOpen()) { ui::mouse.pressed = ui::mouse.released = ui::mouse.down = false; ui::mouse.valid = false; }
         if (scenes::atVillageHub(getAnimState()) && ui::mouse.pressed && ui::mouse.valid &&
             std::hypot(ui::mouse.x - (-gfx::WORLD_W + 0.095f), ui::mouse.y - 0.895f) > 0.07f)   // not the restart button
         {
@@ -405,6 +440,7 @@ int main(int argc, char** argv)
             gardensim::update(dt, as, ui::mouse, interactive);
             scenes::updateLocation(dt);
         }
+        ui::mouse = realMouse;                                  // the buttons (drawn in renderFrame) see the real mouse
         renderFrame(window, now);
         ui::endFrame();
 

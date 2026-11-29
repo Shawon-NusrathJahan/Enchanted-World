@@ -31,6 +31,7 @@ void  drawText(float x, float y, float px, const gfx::Color& c, const char* s, b
 bool hover(float cx, float cy, float r);            // cursor inside a circle?
 bool backButton();                                  // top-left arrow, true when clicked
 bool mapButton();                                   // top-right map icon, true when clicked
+bool inventoryButton(int count, bool alone);        // gift box next to the map (alone = the map is hidden)
 
 }   // namespace ui
 

@@ -360,7 +360,17 @@ void pushLayer(float f, float extraX = 0.0f)
 // ----------------------------------------------------------------------------
 // Sky, sun, light shafts, cloud banks, birds
 // ----------------------------------------------------------------------------
-const float SUN_X = -1.05f, SUN_Y = 0.52f;
+// The view looks NORTH, so the sun rises on the right (east) at 06:00, is high at noon and sets on the
+// left (west) at 18:00. At night the moon takes the same arc (it is drawn where the sun would be).
+cg::V2 sunPos()
+{
+    float h = theme::localHour();
+    const bool night = h < 6.0f || h >= 18.0f;
+    if (night) h = std::fmod(h + 12.0f, 24.0f);                            // the moon: same path, 12 h later
+    const float u = std::max(0.0f, std::min(1.0f, (h - 6.0f) / 12.0f));
+    return cg::V2(1.05f - 2.10f * u, 0.30f + 0.30f * std::sin(3.14159f * u));
+}
+float SUN_X = -1.05f, SUN_Y = 0.52f;
 
 void drawSky(float t, bool still)
 {
@@ -371,7 +381,9 @@ void drawSky(float t, bool still)
                  {1.2f, rgb(0.20f, 0.40f, 0.86f)}};
     for (Stop& s : st) { s.c = theme::skyColor(s.c, s.y); s.y += shiftY; }
     vGradient(-WORLD_W - 0.1f, WORLD_W + 0.1f, st, 4);
+    { const cg::V2 sp = sunPos(); SUN_X = sp.x; SUN_Y = sp.y; }
     const float sx = SUN_X - 0.06f * cam_.cx, sy = SUN_Y + shiftY;
+    const float toCentre = std::atan2(-0.25f - sy, -sx);                    // light shafts fall toward the valley
     if (theme::cur().sunAlpha > 0.01f)
     {
         glow(sx, sy, 1.25f, theme::sun(rgb(1.0f, 0.86f, 0.62f, 0.45f)), 48);
@@ -382,7 +394,7 @@ void drawSky(float t, bool still)
         glBlendFunc(GL_SRC_ALPHA, GL_ONE);
         for (int k = 0; k < 9; k++)
         {
-            const float a = -0.15f - 0.13f * k + (still ? 0.0f : 0.02f * std::sin(t * 0.3f + k));
+            const float a = toCentre + 0.13f * (k - 4) + (still ? 0.0f : 0.02f * std::sin(t * 0.3f + k));
             const float w = 0.025f + 0.02f * cg::hashU(k * 3u);
             const float L = 2.6f, al = 0.07f * theme::cur().sunAlpha;
             // the wedge is much larger than the screen: Sutherland-Hodgman clips it to the

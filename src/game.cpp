@@ -17,9 +17,9 @@ namespace
 {
 
 int   score_ = 0;
-int   perWhere_[(int)Where::COUNT] = {0, 0, 0, 0};
+int   perWhere_[(int)Where::COUNT] = {};
 float shown_ = 0.0f;                 // displayed score rolls towards score_ (exponential smoothing)
-float shownWhere_[(int)Where::COUNT] = {0, 0, 0, 0};   // the same for every scene's own score
+float shownWhere_[(int)Where::COUNT] = {};   // the same for every scene's own score
 Where lastWhere_ = Where::Garden;
 float pulse_ = 0.0f;                 // panel "bump" when points arrive
 int   lastDelta_ = 0;

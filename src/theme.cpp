@@ -12,7 +12,7 @@ namespace
 
 Params current{};
 Params target{};
-Mode   curMode      = MODE_DAY;
+Mode   curMode      = MODE_MIDDAY;
 float  overrideHour = -1.0f;
 float  cachedHour   = 12.0f;
 double sinceRead    = 100.0;
@@ -20,28 +20,31 @@ bool   started      = false;
 
 Mode modeForHour(float h)
 {
-    if (h >= DAY_START && h < AFTERNOON_START)       return MODE_DAY;
-    if (h >= AFTERNOON_START && h < EVENING_START)   return MODE_AFTERNOON;
-    if (h >= EVENING_START && h < NIGHT_START)       return MODE_EVENING;
-    return MODE_NIGHT;
+    if (h >= EARLY_MORNING_START && h < MIDDAY_START) return MODE_EARLY_MORNING;
+    if (h >= MIDDAY_START && h < NOON_START)          return MODE_MIDDAY;
+    if (h >= NOON_START && h < EVENING_START)         return MODE_NOON;
+    if (h >= EVENING_START && h < NIGHT_START)        return MODE_EVENING;
+    if (h >= NIGHT_START)                             return MODE_NIGHT;
+    return MODE_DEEP_NIGHT;                                                // 00:00 - 05:00
 }
 
 Params paramsFor(Mode m)
 {
+    //            tint                       sky top                    sky horizon               blend star moon sun  warm lit  stars
     switch (m)
     {
-    case MODE_DAY:
-        return Params{rgb(1.00f, 1.00f, 1.00f), rgb(0.30f, 0.55f, 0.90f), rgb(0.80f, 0.90f, 0.97f),
-                      0.0f, 0.0f, 0.0f, 1.0f, 0.0f, 0.0f};
-    case MODE_AFTERNOON:
-        return Params{rgb(1.00f, 0.93f, 0.80f), rgb(0.35f, 0.58f, 0.90f), rgb(1.00f, 0.85f, 0.58f),
-                      0.80f, 0.0f, 0.0f, 1.0f, 0.5f, 0.0f};
-    case MODE_EVENING:
-        return Params{rgb(0.96f, 0.68f, 0.62f), rgb(0.22f, 0.20f, 0.48f), rgb(1.00f, 0.46f, 0.28f),
-                      1.0f, 0.25f, 0.0f, 0.85f, 1.0f, 1.0f};
-    default:
-        return Params{rgb(0.33f, 0.40f, 0.70f), rgb(0.015f, 0.03f, 0.12f), rgb(0.09f, 0.14f, 0.30f),
-                      1.0f, 1.0f, 1.0f, 0.0f, 1.0f, 1.0f};
+    case MODE_EARLY_MORNING:      // dawn: pink-gold horizon, soft cool light, the last stars fading
+        return Params{rgb(0.98f, 0.92f, 0.90f), rgb(0.42f, 0.58f, 0.88f), rgb(1.00f, 0.78f, 0.70f), 0.85f, 0.10f, 0.0f, 1.0f, 0.55f, 0.0f, 0.2f};
+    case MODE_MIDDAY:             // bright and clear (the original day look)
+        return Params{rgb(1.00f, 1.00f, 1.00f), rgb(0.30f, 0.55f, 0.90f), rgb(0.80f, 0.90f, 0.97f), 0.0f, 0.0f, 0.0f, 1.0f, 0.0f, 0.0f, 0.0f};
+    case MODE_NOON:               // sun at the top: strong, slightly warm light, hazy horizon
+        return Params{rgb(1.00f, 0.97f, 0.90f), rgb(0.24f, 0.50f, 0.92f), rgb(0.92f, 0.92f, 0.85f), 0.55f, 0.0f, 0.0f, 1.0f, 0.15f, 0.0f, 0.0f};
+    case MODE_EVENING:            // sunset: orange horizon, purple sky, lights coming on
+        return Params{rgb(0.96f, 0.68f, 0.62f), rgb(0.22f, 0.20f, 0.48f), rgb(1.00f, 0.46f, 0.28f), 1.0f, 0.25f, 0.0f, 0.85f, 1.0f, 1.0f, 0.3f};
+    case MODE_NIGHT:              // night: deep blue, the moon, some stars, lit windows
+        return Params{rgb(0.36f, 0.43f, 0.72f), rgb(0.03f, 0.06f, 0.18f), rgb(0.12f, 0.18f, 0.36f), 1.0f, 0.85f, 1.0f, 0.0f, 1.0f, 1.0f, 0.45f};
+    default:                      // deep night: almost black sky, a sky full of bright stars, the moon
+        return Params{rgb(0.24f, 0.29f, 0.55f), rgb(0.004f, 0.008f, 0.04f), rgb(0.04f, 0.07f, 0.17f), 1.0f, 1.0f, 1.0f, 0.0f, 1.0f, 0.8f, 1.0f};
     }
 }
 
@@ -56,6 +59,7 @@ void blend(Params& a, const Params& b, float k)
     a.sunAlpha   = lerpf(a.sunAlpha, b.sunAlpha, k);
     a.sunWarm    = lerpf(a.sunWarm, b.sunWarm, k);
     a.windowsLit = lerpf(a.windowsLit, b.windowsLit, k);
+    a.starDensity = lerpf(a.starDensity, b.starDensity, k);
 }
 
 void readClock()
@@ -100,13 +104,15 @@ bool          isOverridden() { return overrideHour >= 0.0f; }
 
 void setOverrideHour(float h) { overrideHour = h; sinceRead = 100.0; retarget(); }
 
-void cycleOverride()      // none -> day -> afternoon -> evening -> night -> none
+void cycleOverride()      // none -> early morning -> midday -> noon -> evening -> night -> deep night -> none
 {
-    if (overrideHour < 0.0f)               overrideHour = 12.0f;
-    else if (overrideHour < AFTERNOON_START) overrideHour = 16.5f;
-    else if (overrideHour < EVENING_START)   overrideHour = 19.0f;
-    else if (overrideHour < NIGHT_START)     overrideHour = 22.0f;
-    else                                     overrideHour = -1.0f;
+    static const float HOURS[MODE_COUNT] = {7.0f, 11.0f, 13.5f, 17.5f, 21.5f, 2.0f};
+    if (overrideHour < 0.0f) overrideHour = HOURS[0];
+    else
+    {
+        const int m = (int)modeForHour(overrideHour);
+        overrideHour = m + 1 < MODE_COUNT ? HOURS[m + 1] : -1.0f;
+    }
     sinceRead = 100.0;
     retarget();
 }
@@ -115,10 +121,12 @@ const char* modeName(Mode m)
 {
     switch (m)
     {
-    case MODE_DAY:       return "DAY";
-    case MODE_AFTERNOON: return "AFTERNOON";
-    case MODE_EVENING:   return "EVENING";
-    default:             return "NIGHT";
+    case MODE_EARLY_MORNING: return "EARLY MORNING";
+    case MODE_MIDDAY:        return "MIDDAY";
+    case MODE_NOON:          return "NOON";
+    case MODE_EVENING:       return "EVENING";
+    case MODE_NIGHT:         return "NIGHT";
+    default:                 return "DEEP NIGHT";
     }
 }
 
@@ -144,11 +152,33 @@ void drawStarsAndMoon(float mx, float my, float mr, float u)
 
     if (current.starAlpha > 0.01f)
     {
+        // deep night: a faint band of the Milky Way behind the stars
+        if (current.starDensity > 0.6f)
+        {
+            const float mw = 0.10f * (current.starDensity - 0.6f) / 0.4f * current.starAlpha;
+            glBegin(GL_TRIANGLE_STRIP);
+            for (int i = 0; i <= 24; i++)
+            {
+                const float x = lerpf(-2.2f, 2.2f, i / 24.0f), y = 0.95f - 0.25f * x + 0.05f * std::sin(x * 3.0f);
+                glColor4f(0.80f, 0.82f, 1.0f, 0.0f);       glVertex2f(x, y - 0.16f);
+                glColor4f(0.85f, 0.85f, 1.0f, mw);         glVertex2f(x, y);
+            }
+            glEnd();
+            glBegin(GL_TRIANGLE_STRIP);
+            for (int i = 0; i <= 24; i++)
+            {
+                const float x = lerpf(-2.2f, 2.2f, i / 24.0f), y = 0.95f - 0.25f * x + 0.05f * std::sin(x * 3.0f);
+                glColor4f(0.85f, 0.85f, 1.0f, mw);         glVertex2f(x, y);
+                glColor4f(0.80f, 0.82f, 1.0f, 0.0f);       glVertex2f(x, y + 0.16f);
+            }
+            glEnd();
+        }
+        const int count = 80 + (int)(220.0f * current.starDensity);            // more stars the darker it gets
         glBegin(GL_QUADS);
-        for (int i = 0; i < 80; i++)
+        for (int i = 0; i < count; i++)
         {
             const float x  = lerpf(-2.2f, 2.2f, hash1(i * 3.1f + 0.5f));
-            const float y  = lerpf(0.12f, 1.25f, hash1(i * 7.7f + 1.5f));
+            const float y  = lerpf(i < 80 ? 0.12f : 0.05f, 1.25f, hash1(i * 7.7f + 1.5f));
             const float sz = 0.0035f + 0.0055f * hash1(i * 5.3f);
             const float tw = 0.65f + 0.35f * wave(u, 20.0f + (float)(i % 9) * 3.0f, hash1(i * 2.9f));   // whole cycles per loop
             glColor4f(1.0f, 0.98f, 0.90f, current.starAlpha * tw);

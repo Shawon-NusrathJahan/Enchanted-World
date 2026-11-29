@@ -4,6 +4,9 @@
 #include "game.h"
 #include "gardensim.h"
 #include "hospital.h"
+#include "fair3d.h"
+#include "fairlogic.h"
+#include "lab3d.h"
 #include "playground.h"
 #include "station.h"
 #include "theme.h"
@@ -34,6 +37,21 @@ void showToast(const char* placeName, double now)
 {
     std::snprintf(toastText, sizeof(toastText), "%s is under construction - coming soon!", placeName);
     toastStart = now;
+}
+
+// compass for the village view: north is up the screen (the mosque's mihrab faces west = left)
+void drawCompass()
+{
+    const float cx = WORLD_W - 0.16f, cy = -0.62f, r = 0.085f;
+    setColor(rgb(0.08f, 0.10f, 0.20f, 0.55f)); circle(cx, cy, r + 0.03f, 32);
+    setColor(rgb(1, 1, 1, 0.85f)); ring(cx, cy, r + 0.012f, r + 0.012f, 32);
+    setColor(rgb(0.90f, 0.25f, 0.25f)); tri(cx - 0.022f, cy, cx + 0.022f, cy, cx, cy + r);          // north needle
+    setColor(rgb(0.92f, 0.92f, 0.95f)); tri(cx - 0.022f, cy, cx + 0.022f, cy, cx, cy - r);
+    setColor(rgb(0.75f, 0.78f, 0.85f)); tri(cx, cy - 0.016f, cx, cy + 0.016f, cx + r * 0.75f, cy); tri(cx, cy - 0.016f, cx, cy + 0.016f, cx - r * 0.75f, cy);
+    ui::drawText(cx, cy + r + 0.02f, 0.0055f, rgb(1.0f, 0.85f, 0.85f), "N", true);
+    ui::drawText(cx, cy - r - 0.055f, 0.0048f, rgb(1, 1, 1, 0.9f), "S", true);
+    ui::drawText(cx + r + 0.035f, cy - 0.018f, 0.0048f, rgb(1, 1, 1, 0.9f), "E", true);
+    ui::drawText(cx - r - 0.035f, cy - 0.018f, 0.0048f, rgb(1, 1, 1, 0.9f), "W", true);
 }
 
 void drawToast(double now)
@@ -69,6 +87,8 @@ const char* name(SceneId id)
     case SceneId::Playground:      return "Playground";
     case SceneId::Station:         return "Train Station";
     case SceneId::HospitalOutside: return "Hospital (outside)";
+    case SceneId::Lab3D:           return "3D Lab";
+    case SceneId::Fair:            return "Village Fair";
     default:                       return "Hospital (inside)";
     }
 }
@@ -79,6 +99,7 @@ const char* name(SceneId id)
 void restartFromBeginning(double now)
 {
     resetAnimation(now);          // the ONE shared clock goes back to the title screen
+    if (current == SceneId::Fair) fair3d::leave();
     current = SceneId::Intro;
     game::countRestart();
 }
@@ -86,6 +107,7 @@ void restartFromBeginning(double now)
 void goToVillage(double now)
 {
     goToVillageFilm(now);
+    if (current == SceneId::Fair) fair3d::leave();     // food and balloons stay in the fair
     current = SceneId::Intro;
 }
 
@@ -104,6 +126,7 @@ bool hubClick(const char* placeName, double now)
         case world::PlaceKind::Playground: current = SceneId::Playground; break;
         case world::PlaceKind::Station:    current = SceneId::Station; break;
         case world::PlaceKind::Hospital:   current = SceneId::HospitalOutside; break;
+        case world::PlaceKind::Fair:       current = SceneId::Fair; fair3d::enter(now); break;   // 3D, first person
         default: showToast(p.name, now); break;
         }
         return true;
@@ -123,6 +146,14 @@ void updateLocation(double dt)
         playground::Input in;
         in.x = mx; in.y = my; in.valid = valid; in.down = down; in.pressed = pressed; in.released = released;
         playground::update(dt, in);
+        return;
+    }
+    if (current == SceneId::Fair) { fair3d::update(dt, ui::mouse); return; }
+    if (current == SceneId::Lab3D)
+    {
+        lab3d::Input in;
+        in.x = mx; in.y = my; in.valid = valid; in.down = down; in.pressed = pressed; in.released = released;
+        lab3d::update(dt, in);
         return;
     }
     if (current == SceneId::Station)
@@ -149,6 +180,8 @@ void drawLocation(const AnimState& s)
     {
     case SceneId::Playground:      playground::draw(t); break;
     case SceneId::Station:         station::draw(t);    break;
+    case SceneId::Lab3D:           lab3d::draw(t);      break;
+    case SceneId::Fair:            fair3d::draw(t);     break;
     case SceneId::HospitalOutside: hospital::draw(hospital::View::Outside, t); break;
     case SceneId::HospitalInside:  hospital::draw(hospital::View::Inside, t);  break;
     default: break;                                    // Intro / Garden are drawn by main.cpp
@@ -174,11 +207,16 @@ void drawUI(const AnimState& s, double now)
         hospital::drawOverlay(current == SceneId::HospitalInside ? hospital::View::Inside : hospital::View::Outside);
     if (current == SceneId::Playground) playground::drawOverlay();
     if (current == SceneId::Station)    station::drawOverlay();
+    if (current == SceneId::Lab3D)      lab3d::drawOverlay();
+    if (current == SceneId::Fair)       fair3d::drawOverlay();
 
     if (s.waiting) { gfx::useTint = true; return; }       // title screen: no buttons, any click starts the film
     if (ui::backButton()) restartFromBeginning(now);
     if (!atVillageHub(s) && ui::mapButton()) goToVillage(now);         // MAP = back to the village hub
+    if (ui::inventoryButton((int)fair::prizes().size(), atVillageHub(s))) inventory::toggle();   // the prize shelf
     drawToast(now);
+    if (atVillageHub(s)) drawCompass();
+    inventory::drawOverlay((float)now);
 
     // clock + mode label (shows the real-time sync)
     const int   hh = (int)theme::localHour(), mm = (int)((theme::localHour() - hh) * 60.0f);

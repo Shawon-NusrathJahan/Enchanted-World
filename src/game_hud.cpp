@@ -57,6 +57,7 @@ const char* whereName(Where w)
     case Where::Garden:     return "GARDEN";
     case Where::Playground: return "PLAYGROUND";
     case Where::Station:    return "STATION";
+    case Where::Fair:       return "FAIR";
     default:                return "HOSPITAL";
     }
 }
@@ -74,6 +75,7 @@ Color sceneColor(Where w)
     case Where::Garden:     return rgb(0.30f, 0.70f, 0.36f);
     case Where::Playground: return rgb(0.95f, 0.55f, 0.20f);
     case Where::Station:    return rgb(0.28f, 0.52f, 0.90f);
+    case Where::Fair:       return rgb(0.62f, 0.36f, 0.86f);
     default:                return rgb(0.88f, 0.28f, 0.30f);
     }
 }
@@ -91,6 +93,10 @@ void sceneIcon(Where w, float x, float y, float r)
     case Where::Station:                                       // train front
         rect(x - r * 0.55f, y - r * 0.55f, x + r * 0.55f, y + r * 0.60f); glColor4f(0.28f, 0.52f, 0.90f, 1.0f); rect(x - r * 0.40f, y + r * 0.05f, x + r * 0.40f, y + r * 0.45f);
         circle(x - r * 0.30f, y - r * 0.30f, r * 0.12f, 8); circle(x + r * 0.30f, y - r * 0.30f, r * 0.12f, 8); break;
+    case Where::Fair:                                          // ticket
+        rect(x - r * 0.75f, y - r * 0.42f, x + r * 0.75f, y + r * 0.42f);
+        glColor4f(0.62f, 0.36f, 0.86f, 1.0f); circle(x - r * 0.75f, y, r * 0.16f, 8); circle(x + r * 0.75f, y, r * 0.16f, 8);
+        rect(x - r * 0.05f, y - r * 0.30f, x + r * 0.05f, y + r * 0.30f); break;
     default:                                                   // red cross
         rect(x - r * 0.22f, y - r * 0.70f, x + r * 0.22f, y + r * 0.70f); rect(x - r * 0.70f, y - r * 0.22f, x + r * 0.70f, y + r * 0.22f); break;
     }

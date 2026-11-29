@@ -1,5 +1,7 @@
 #include "ui.h"
 
+#include <cstdio>
+
 #include "font.h"
 
 #include <cctype>
@@ -95,6 +97,26 @@ bool mapButton()
     circle(cx + 0.004f, cy + 0.008f, 0.011f, 12);
     tri(cx - 0.007f, cy + 0.002f, cx + 0.015f, cy + 0.002f, cx + 0.004f, cy - 0.022f);
     if (hov) drawText(cx - r - 0.02f - textWidth("MAP", 0.0075f), cy - 0.02f, 0.0075f, rgb(1, 1, 1), "MAP");
+    return hov && mouse.pressed;
+}
+
+bool inventoryButton(int count, bool alone)
+{
+    const float cx = WORLD_W - (alone ? 0.11f : 0.27f), cy = 0.88f, r = 0.07f;
+    const bool  hov = hover(cx, cy, r);
+    buttonBase(cx, cy, r, hov);
+    // a gift box with a ribbon
+    glColor4f(0.62f, 0.36f, 0.86f, 1.0f); rect(cx - 0.034f, cy - 0.034f, cx + 0.034f, cy + 0.014f);
+    glColor4f(0.72f, 0.46f, 0.94f, 1.0f); rect(cx - 0.040f, cy + 0.014f, cx + 0.040f, cy + 0.030f);
+    glColor4f(0.98f, 0.82f, 0.25f, 1.0f); rect(cx - 0.007f, cy - 0.034f, cx + 0.007f, cy + 0.030f);
+    circle(cx - 0.014f, cy + 0.038f, 0.012f, 10); circle(cx + 0.014f, cy + 0.038f, 0.012f, 10);
+    if (count > 0)
+    {
+        char b[16]; std::snprintf(b, sizeof(b), "%d", count);
+        glColor4f(0.90f, 0.20f, 0.25f, 1.0f); circle(cx + 0.045f, cy - 0.045f, 0.024f, 14);
+        drawText(cx + 0.045f, cy - 0.058f, 0.0045f, rgb(1, 1, 1), b, true);
+    }
+    if (hov) drawText(cx - r - 0.02f - textWidth("PRIZES", 0.0075f), cy - 0.02f, 0.0075f, rgb(1, 1, 1), "PRIZES");
     return hov && mouse.pressed;
 }
 

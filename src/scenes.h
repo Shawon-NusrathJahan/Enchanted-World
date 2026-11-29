@@ -10,7 +10,7 @@
 
 #include "animation.h"
 
-enum class SceneId { Intro, Garden, Playground, Station, HospitalOutside, HospitalInside };
+enum class SceneId { Intro, Garden, Playground, Station, HospitalOutside, HospitalInside, Lab3D, Fair };
 
 namespace scenes
 {

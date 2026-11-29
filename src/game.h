@@ -14,7 +14,7 @@
 namespace game
 {
 
-enum class Where { Garden = 0, Playground, Station, Hospital, COUNT };
+enum class Where { Garden = 0, Playground, Station, Hospital, Fair, COUNT };
 
 struct Event
 {

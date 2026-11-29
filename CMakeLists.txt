@@ -1,7 +1,7 @@
 
 cmake_minimum_required(VERSION 3.20)
 
-project(EnchantedGarden)
+project(EnchantedWorld)
 
 set(CMAKE_CXX_STANDARD 17)
 set(CMAKE_CXX_STANDARD_REQUIRED ON)
@@ -10,7 +10,7 @@ find_package(OpenGL REQUIRED)
 find_package(glfw3 CONFIG REQUIRED)
 find_package(GLEW REQUIRED)
 
-add_executable(EnchantedGarden
+add_executable(EnchantedWorld
     src/main.cpp
     src/mountain.cpp
     src/village.cpp
@@ -29,14 +29,19 @@ add_executable(EnchantedGarden
     src/playground.cpp
     src/stationsim.cpp
     src/station.cpp
+    src/gfx3d.cpp
+    src/lab3d.cpp
+    src/fairlogic.cpp
+    src/fair_models.cpp
+    src/fair3d.cpp
 
 )
 
-target_include_directories(EnchantedGarden PRIVATE
+target_include_directories(EnchantedWorld PRIVATE
     ${PROJECT_SOURCE_DIR}/src
 )
 
-target_link_libraries(EnchantedGarden PRIVATE
+target_link_libraries(EnchantedWorld PRIVATE
     glfw
     GLEW::GLEW
     OpenGL::GL
@@ -56,6 +61,12 @@ if(BUILD_TESTS)
 
     add_executable(playground_sim_test tests/playground_sim_test.cpp src/playgroundsim.cpp src/game.cpp)
     target_include_directories(playground_sim_test PRIVATE ${PROJECT_SOURCE_DIR}/src)
+
+    add_executable(fair_test tests/fair_test.cpp src/fairlogic.cpp src/game.cpp)
+    target_include_directories(fair_test PRIVATE ${PROJECT_SOURCE_DIR}/src)
+
+    add_executable(math3d_test tests/math3d_test.cpp)
+    target_include_directories(math3d_test PRIVATE ${PROJECT_SOURCE_DIR}/src)
 
     add_executable(station_sim_test tests/station_sim_test.cpp src/stationsim.cpp src/game.cpp)
     target_include_directories(station_sim_test PRIVATE ${PROJECT_SOURCE_DIR}/src)
