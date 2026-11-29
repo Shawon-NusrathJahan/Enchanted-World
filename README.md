@@ -1,6 +1,6 @@
 # Enchanted World
 
-CSE-4742 Computer Graphics Lab project (IIUC): an interactive 2D + 3D animation and mini-game set in a Bangladeshi village.
+CSE-4742 Computer Graphics Lab project: an interactive 2D + 3D animation and mini-game set in an enchanted village.
 It is written in C++17 with OpenGL 2.1 (immediate mode), GLFW and GLEW. Every matrix, projection, curve, fractal, rasteriser, light, texture, shadow, reflection and font glyph is computed by the project's own code. It uses no GLU, GLM, image loader or font loader.
 
 > Full technical reference: **`PROJECT_DOCUMENTATION.md`**. Algorithm-to-code map for the report: **`CG_ALGORITHMS.md`**.
