@@ -40,6 +40,27 @@ void showToast(const char* placeName, double now)
     toastStart = now;
 }
 
+
+void showMessage(const char* text, double now)
+{
+    std::snprintf(toastText, sizeof(toastText), "%s", text);
+    toastStart = now;
+}
+
+// while the congregation is on: a banner at the top, with the time left
+void drawJamaahBanner()
+{
+    const mosque::Jamaah j = mosque::jamaahNow();
+    if (!j.active) return;
+    char b[160];
+    const int left = std::max(0, (int)j.secondsLeft);
+    std::snprintf(b, sizeof(b), "%s congregation (%d rak'ahs): the whole village is at the mosque  -  places reopen in %d:%02d", j.name, j.rakahs, left / 60, left % 60);
+    const float px = 0.0056f, w = ui::textWidth(b, px) * 0.5f + 0.05f, y = 0.70f;
+    setColor(rgb(0.05f, 0.30f, 0.22f, 0.90f)); rect(-w, y - 0.04f, w, y + 0.05f);
+    setColor(rgb(0.95f, 0.78f, 0.25f)); rect(-w, y - 0.04f, w, y - 0.032f);
+    ui::drawText(0, y - 0.012f, px, rgb(1.0f, 0.96f, 0.82f), b, true);
+}
+
 // ---- Settings (gear button) and the mosque's "which side?" pop-up ----
 bool settingsOpen = false;
 bool mosqueAsk = false;
@@ -179,6 +200,17 @@ bool hubClick(const char* placeName, double now)
     for (const world::Place& p : world::PLACES)
     {
         if (std::strcmp(p.name, placeName) != 0) continue;
+
+        const mosque::Jamaah jm = mosque::jamaahNow();
+        if (jm.active && p.kind != world::PlaceKind::Mosque)                  // congregation time: only the mosque is open
+        {
+            char b[96];
+            const int left = std::max(0, (int)jm.secondsLeft);
+            std::snprintf(b, sizeof(b), "It is %s congregation time - only the mosque is open (%d:%02d left)", jm.name, left / 60, left % 60);
+            showMessage(b, now);
+            return true;
+        }
+        
         if (!p.visitable) { showToast(p.name, now); return true; }
         switch (p.kind)
         {
@@ -197,6 +229,8 @@ bool hubClick(const char* placeName, double now)
 
 void updateLocation(double dt)
 {
+    mosque::tickClock(dt);                             // the prayer clock runs in every scene
+
     const bool  blocked = false;
     const float mx = ui::mouse.x, my = ui::mouse.y;
     const bool  valid = ui::mouse.valid && !blocked, down = ui::mouse.down && !blocked;
@@ -286,13 +320,15 @@ void drawUI(const AnimState& s, double now)
     if (ui::settingsButton(atVillageHub(s))) { settingsOpen = !settingsOpen; mosqueAsk = false; }   // man / woman
     drawToast(now);
     if (atVillageHub(s)) drawCompass();
+    if (current != SceneId::Mosque) drawJamaahBanner();
     inventory::drawOverlay((float)now);
     if (mosqueAsk && !atVillageHub(s)) mosqueAsk = false;
     if (mosqueAsk) drawMosqueAsk();
     if (settingsOpen) drawSettings();
 
     // clock + mode label (shows the real-time sync)
-    const int   hh = (int)theme::localHour(), mm = (int)((theme::localHour() - hh) * 60.0f);
+    const float ph = mosque::prayerClock();                                   // the clock keeps moving, also on a fixed demo time
+    const int   hh = (int)ph, mm = (int)((ph - hh) * 60.0f);
     char buf[64];
     std::snprintf(buf, sizeof(buf), "%s  %02d:%02d%s", theme::modeName(theme::mode()), hh, mm, theme::isOverridden() ? " (TEST)" : "");
     ui::drawText(-WORLD_W + 0.04f, -0.96f, 0.0075f, rgb(1.0f, 1.0f, 1.0f, 0.85f), buf);

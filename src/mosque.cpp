@@ -514,35 +514,96 @@ Look woman(float seed)
     return l;
 }
 
-// ---- the timeline of one prayer: a small state machine --------------------------------
-enum class Phase { Before, Iqamah, Congregation, Dhikr, Disperse, After, Night };
-constexpr float IQAMAH = 4.0f, DHIKR = 6.0f, DISPERSE = 3.0f;
+// ---- the timeline: each waqt has a fixed congregation time (jama'ah, see mosque.h) ----------
+// before -> iqamah -> the congregation (2 / 3 / 5 minutes) -> dhikr -> some leave, the rest stay
+enum class Phase { Free, Before, Iqamah, Congregation, Dhikr, Disperse, After, Night };
+constexpr float IQAMAH = 4.0f, DHIKR = 6.0f, DISPERSE = 4.0f;
+
+double simSec_ = 0.0;                    // game seconds since the start (drives the prayer clock)
+double forcedStart_ = -1e9;              // test: a congregation started by hand (J key)
+float  forcedHour_ = 13.6f;
+
+float congregationLength(int rakahs) { return rakahs <= 2 ? 120.0f : rakahs == 3 ? 180.0f : 300.0f; }
+float jamaahHour(const Prayer& p)
+{
+    const std::string n = p.name;
+    return n == "Fajr" ? JAMAAH_FAJR : n == "Dhuhr" ? JAMAAH_DHUHR : n == "Asr" ? JAMAAH_ASR : n == "Maghrib" ? JAMAAH_MAGHRIB : JAMAAH_ISHA;
+}
+
+// stretch the steps to the real length of the congregation: most of the extra time goes to the
+// recitation while standing (longer in rak'ah 1-2: Al-Fatiha and a surah), some to the
+// tashahhud, and a little to every other position, so the order of the prayer stays exact
+void fitSalah(std::vector<Key>& K, float length)
+{
+    const float extra = length - seqLength(K);
+    if (extra <= 0) return;
+    float wQ = 0, wT = 0, wO = 0;
+    for (const Key& k : K)
+    {
+        if (k.pose.torso > 3.0f && k.pose.upper > 0.2f && k.pose.hy > 0.4f) wQ += k.rakah <= 2 ? 1.5f : 1.0f;   // qiyam (hands folded)
+        else if (k.pose.finger > 0.5f) wT += 1.0f;                                                              // tashahhud
+        else wO += k.hold;
+    }
+    for (Key& k : K)
+    {
+        if (k.pose.torso > 3.0f && k.pose.upper > 0.2f && k.pose.hy > 0.4f) k.hold += extra * 0.70f * (k.rakah <= 2 ? 1.5f : 1.0f) / wQ;
+        else if (k.pose.finger > 0.5f) k.hold += extra * 0.20f / wT;
+        else k.hold += extra * 0.10f * k.hold / wO;
+    }
+}
 
 struct Timeline
 {
     Prayer pr;
-    std::vector<Key> salah;          // the congregation, built for this prayer
-    float before, cong, after, cycle;
+    std::vector<Key> salah;              // the congregation, built for this prayer and fitted to its length
+    float before, cong, after;
 };
 Timeline makeTimeline(float hour)
 {
     Timeline T;
     T.pr = prayerOf(hour);
     T.salah = buildSalah(T.pr.fard, true);
+    fitSalah(T.salah, congregationLength(T.pr.fard));
     const float solo2 = seqLength(buildSalah(2, false));
-    T.before = std::max(16.0f, T.pr.before / 2.0f * solo2 + 6.0f);            // time for the sunnah before
+    T.before = std::max(16.0f, T.pr.before / 2.0f * solo2 + 8.0f);            // time for the sunnah before
     T.cong = seqLength(T.salah);
-    T.after = std::max(40.0f, T.pr.after / 2.0f * solo2 + 14.0f);
-    T.cycle = T.before + IQAMAH + T.cong + DHIKR + DISPERSE + T.after;
+    T.after = std::max(60.0f, T.pr.after / 2.0f * solo2 + 20.0f);
     return T;
 }
-Phase phaseAt(const Timeline& T, float t, float& local)
+
+// the prayer clock: the real time, or - when a time of day is fixed for a demo - that time, moving on
+float clockHour()
 {
-    if (T.pr.fard == 0) { local = t; return Phase::Night; }
-    t = std::fmod(t, T.cycle); if (t < 0) t += T.cycle;
-    const float b[6] = {T.before, IQAMAH, T.cong, DHIKR, DISPERSE, T.after};
-    for (int i = 0; i < 6; i++) { if (t < b[i]) { local = t; return (Phase)i; } t -= b[i]; }
-    local = 0; return Phase::Before;
+    static float lastFixed = -99.0f; static double base = 0.0;
+    const float h = theme::localHour();
+    if (!theme::isOverridden() && theme::DEMO_HOUR < 0.0f) return h;
+    if (std::fabs(h - lastFixed) > 1e-4f) { base = lastFixed < -50.0f ? 0.0 : simSec_; lastFixed = h; }   // a new fixed time starts moving from now
+    return std::fmod(h + (float)((simSec_ - base) / 3600.0), 24.0f);
+}
+
+// which prayer, and how many seconds since its congregation began (negative = still before it)
+Timeline currentTimeline(float& tIn)
+{
+    const double since = simSec_ - forcedStart_;
+    if (since > -60.0 && since < 600.0)                                      // a congregation started by hand (J key)
+    {
+        tIn = (float)since;
+        return makeTimeline(forcedHour_);
+    }
+    const float h = clockHour();
+    Timeline T = makeTimeline(h);
+    tIn = T.pr.fard > 0 ? (h - jamaahHour(T.pr)) * 3600.0f : 0.0f;
+    return T;
+}
+
+Phase phaseAt(const Timeline& T, float tIn, float& local)
+{
+    if (T.pr.fard == 0) { local = (float)simSec_; return Phase::Night; }
+    const float b[7] = {-IQAMAH - T.before, -IQAMAH, 0.0f, T.cong, T.cong + DHIKR, T.cong + DHIKR + DISPERSE, T.cong + DHIKR + DISPERSE + T.after};
+    const Phase ph[6] = {Phase::Before, Phase::Iqamah, Phase::Congregation, Phase::Dhikr, Phase::Disperse, Phase::After};
+    for (int i = 0; i < 6; i++) if (tIn >= b[i] && tIn < b[i + 1]) { local = tIn - b[i]; return ph[i]; }
+    local = (float)simSec_;
+    return Phase::Free;                                                     // between the prayers
 }
 
 // ---- the people: what each one does while there is no congregation ----
@@ -567,6 +628,7 @@ const Person MEN[] = {
     {-0.55f, -0.82f, -1, -0.34f, -0.80f, Act::SunnahBefore, Act::Nafl, 0.50f, 16.0f},
 };
 constexpr int NPEOPLE = (int)(sizeof(MEN) / sizeof(MEN[0]));
+constexpr float DOOR_X = 1.58f, DOOR_Y = -0.33f;                          // this hall's own entrance
 
 const char* bubbleText = "";
 float       bubbleAge = 99.0f;
@@ -590,10 +652,10 @@ const char* actName(Act a, int n, const Prayer& pr, bool before)
 void drawPeople(float t)
 {
     const bool men = side_ == Side::Men;
-    const Timeline T = makeTimeline(theme::localHour());
-    float local = 0;
-    const Phase ph = phaseAt(T, t, local);
-    const int cycleNo = T.pr.fard > 0 ? (int)std::floor(t / T.cycle) : 0;
+    float tIn = 0, local = 0;
+    const Timeline T = currentTimeline(tIn);
+    const Phase ph = phaseAt(T, tIn, local);
+    const int cycleNo = (int)(simSec_ / 300.0);
     const float solo2 = seqLength(buildSalah(2, false));
     bubbleText = ""; bubbleAge = 99.0f;
 
@@ -618,17 +680,27 @@ void drawPeople(float t)
         if (T.pr.after > 0) std::snprintf(line, sizeof(line), "After %s: the sunnah (%d rak'ahs), nafl prayers and Quran reading", T.pr.name, T.pr.after);
         else std::snprintf(line, sizeof(line), "After %s: nafl prayers, Quran reading and dhikr", T.pr.name);
         break;
+    case Phase::Free:
+    {
+        const float jh = jamaahHour(T.pr), h = clockHour();
+        if (h < jh) std::snprintf(line, sizeof(line), "%s time: the congregation is at %02d:%02d - Quran reading, nafl and dhikr until then", T.pr.name, (int)jh, (int)((jh - (int)jh) * 60.0f + 0.5f));
+        else std::snprintf(line, sizeof(line), "%s time: the congregation is over - Quran reading, nafl prayers and dhikr", T.pr.name);
+        break;
+    }
     default: std::snprintf(line, sizeof(line), "Late night: Tahajjud, the voluntary night prayer, and Quran reading"); break;
     }
     phaseLine = line;
 
     struct Item { float y; int idx; };
+    auto it_leaves = [](int i) { return i == 4 || i == 7; };                // these two go home after the congregation
     std::vector<Item> items;
     for (int i = 0; i < NPEOPLE; i++)
     {
         const Person& P = MEN[i];
         if (!men && P.before == Act::Imam) continue;                        // the imam leads from the men's hall
         if (ph == Phase::Night && (P.before == Act::Imam || P.before == Act::Teach || P.before == Act::Child)) continue;   // children are asleep
+        const bool leaver = it_leaves(i);
+        if (leaver && (ph == Phase::After || ph == Phase::Free || ph == Phase::Night)) continue;   // they went home after the prayer
         const bool inRows = ph == Phase::Iqamah || ph == Phase::Congregation || ph == Phase::Dhikr || ph == Phase::Disperse;
         float y = inRows ? P.ry : P.sy;
         if (ph == Phase::Iqamah) y = P.sy + (P.ry - P.sy) * smoothstep(std::min(1.0f, local / 3.2f));
@@ -670,14 +742,15 @@ void drawPeople(float t)
             case Act::SunnahBefore: case Act::SunnahAfter: case Act::Nafl:
             {
                 int n = a == Act::SunnahBefore ? T.pr.before : a == Act::SunnahAfter ? T.pr.after : 0;
-                if (a == Act::Nafl || ph == Phase::Night)                    // nafl: 2 or 4 rak'ahs, different for everyone
+                if (a == Act::Nafl || ph == Phase::Night || ph == Phase::Free)   // nafl: 2 or 4 rak'ahs, different for everyone
                     n = cg::hashU((uint32_t)(cycleNo * 131 + it.idx * 17 + (int)(tt / 40.0f) * 7)) < 0.5f ? 2 : 4;
                 if (n == 0) { pose = SIT_READ; label = "Waiting quietly for the prayer"; pose.upper = 0.3f; pose.fore = 0.6f; break; }
                 const std::vector<Key> K = buildSalah(n, false);
-                const float start = ph == Phase::Night ? 0.0f : (beforePhase ? 1.0f + P.lag * 4.0f : 1.5f + P.lag * 6.0f);
+                const bool loop = ph == Phase::Night || ph == Phase::Free;
+                const float start = loop ? 0.0f : (beforePhase ? 4.5f + P.lag * 4.0f : 1.5f + P.lag * 6.0f);
                 const float len = seqLength(K);
                 float u = tt - start;
-                if (ph == Phase::Night) u = std::fmod(tt + P.seed * 9.0f, len + 8.0f);   // night: pray, rest a little, pray again
+                if (loop) u = std::fmod(tt + P.seed * 9.0f, len + 12.0f);           // between prayers: pray, rest a little, pray again
                 if (u >= 0 && u < len) { pose = seqPose(K, u, STAND); label = actName(ph == Phase::Night ? Act::Nafl : a, n, T.pr, beforePhase); }
                 else if (u >= len) { pose = JALSA; pose.upper = 0.35f; pose.fore = 2.2f; label = "Dhikr after the prayer"; }
                 else { pose = STAND; label = "Getting ready to pray"; }
@@ -690,8 +763,17 @@ void drawPeople(float t)
 
         switch (ph)
         {
-        case Phase::Before: freeAct(P.before, local, true); break;
+        case Phase::Before:
+            freeAct(P.before, local, true);
+            if (it_leaves(it.idx) && local < 4.0f)                               // arriving through the door
+            {
+                const float e = smoothstep(local / 4.0f);
+                x = DOOR_X + (P.sx - DOOR_X) * e; y = DOOR_Y + (P.sy - DOOR_Y) * e;
+                pose = STAND; pose.stride = 0.35f * std::sin(local * 7.0f + P.seed); dir = -1; label = "Arriving for the prayer";
+            }
+            break;
         case Phase::After:  freeAct(P.after, local, false); break;
+        case Phase::Free:   freeAct(P.before == Act::SunnahBefore || P.after == Act::SunnahAfter ? Act::Nafl : P.before, local, false); break;
         case Phase::Night:  freeAct(P.before == Act::Read ? Act::Read : P.before == Act::Tasbih ? Act::Tasbih : Act::Nafl, t, false); break;
         case Phase::Iqamah:
         {
@@ -725,16 +807,20 @@ void drawPeople(float t)
         case Phase::Disperse:
         {
             const float sx = P.rx + (P.before == Act::Imam ? 0.0f : rowShift), e = smoothstep(local / DISPERSE);
-            x = sx + (P.sx - sx) * e; y = P.ry + (P.sy - P.ry) * e;
-            pose = STAND; pose.stride = 0.35f * std::sin(local * 7.0f + P.seed); dir = P.sx < sx ? -1.0f : 1.0f; label = "Going back to their place";
+            const bool go = it_leaves(it.idx);
+            const float gx = go ? DOOR_X : P.sx, gy = go ? DOOR_Y : P.sy;
+            x = sx + (gx - sx) * e; y = P.ry + (gy - P.ry) * e;
+            pose = STAND; pose.stride = 0.35f * std::sin(local * 7.0f + P.seed); dir = gx < sx ? -1.0f : 1.0f;
+            label = go ? "Leaving the mosque after the prayer" : "Staying for the sunnah and the Quran";
+            if (go && e > 0.97f) continue;                                       // out of the door
             break;
         }
         }
-        if (ph == Phase::Before || ph == Phase::After || ph == Phase::Night) dir = P.sdir;
+        if ((ph == Phase::Before && !(it_leaves(it.idx) && local < 4.0f)) || ph == Phase::After || ph == Phase::Free || ph == Phase::Night) dir = P.sdir;
         const float H = 0.46f * depthScale(y) * Hk;
         if (rehal) drawRehal(x + dir * (P.before == Act::Teach ? 0.42f : 0.36f) * 0.46f * depthScale(y), y, 0.46f * depthScale(y), t, dir);
         drawPerson(x, y, H, dir, pose, lk, label);
-        if ((ph == Phase::Before || ph == Phase::After) && (P.before == Act::Tasbih || P.before == Act::Imam) && pose.fore > 2.0f)
+        if ((ph == Phase::Before || ph == Phase::After || ph == Phase::Free) && (P.before == Act::Tasbih || P.before == Act::Imam) && pose.fore > 2.0f)
         {
             // the beads: a loop of small dots; one bead moves on every second
             const V2 hd(x + dir * (pose.hx + 0.27f * std::sin(pose.torso) + 0.15f * std::sin(pose.upper) + 0.14f * std::sin(pose.fore)) * H,
@@ -762,12 +848,41 @@ void drawPeople(float t)
 // ---------------------------------------------------------------------------
 const char* prayerNow(float h) { return prayerOf(h).name; }
 
-void enter(Side s)
+void enter(Side s) { side_ = s; }
+
+void tickClock(double dt) { simSec_ += dt; }
+float prayerClock() { return clockHour(); }
+
+Jamaah jamaahNow()
 {
-    side_ = s;
-    // start a few seconds before the iqamah, so a visitor soon sees the congregation
-    const Timeline T = makeTimeline(theme::localHour());
-    clock_ = T.pr.fard > 0 ? T.before - 5.0f : 0.0f;
+    float tIn = 0, local = 0;
+    const Timeline T = currentTimeline(tIn);
+    const Phase ph = phaseAt(T, tIn, local);
+    Jamaah j;
+    j.active = ph == Phase::Iqamah || ph == Phase::Congregation;
+    j.name = T.pr.name; j.rakahs = T.pr.fard;
+    j.length = T.cong; j.elapsed = ph == Phase::Congregation ? local : 0.0f;
+    j.secondsLeft = ph == Phase::Iqamah ? T.cong + IQAMAH - local : T.cong - local;
+    return j;
+}
+
+int jamaahPose()
+{
+    float tIn = 0, local = 0;
+    const Timeline T = currentTimeline(tIn);
+    const Phase ph = phaseAt(T, tIn, local);
+    if (ph == Phase::Iqamah) return 0;
+    if (ph != Phase::Congregation) return -1;
+    const Pose p = seqPose(T.salah, local, STAND);
+    if (p.hy > 0.4f) return p.torso > 2.4f ? 0 : 1;                        // standing / bowing
+    return p.torso < 1.3f ? 2 : 3;                                            // prostrating / sitting
+}
+
+void startJamaahNow()
+{
+    const Prayer p = prayerOf(clockHour());
+    forcedHour_ = p.fard > 0 ? clockHour() : 13.6f;                           // late night: show Dhuhr
+    forcedStart_ = simSec_ + IQAMAH + 0.5;                                    // the iqamah starts right away
 }
 Side side() { return side_; }
 

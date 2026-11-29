@@ -1,6 +1,8 @@
 #include "village.h"
 
 #include "fairlogic.h"
+#include "mosque.h"
+
 #include "cgmath.h"
 #include "gfx.h"
 #include "theme.h"
@@ -747,50 +749,104 @@ void archWindow(float cx, float y0, float w, float h, const Color& c)
     setColor(c); rect(cx - w * 0.5f, y0, cx + w * 0.5f, y0 + h - w * 0.5f);
     dome(cx, y0 + h - w * 0.5f, w * 0.5f, w * 0.55f, c);
 }
+
+
+// a proper onion dome (Mughal style): the profile bulges a little above its base and narrows to a
+// point, r(u) = R (1 + 0.25 sin(1.1 pi u)) cos(pi/2 u^1.5), drawn in two halves (lit / shaded),
+// with a highlight, a band at the base and a golden finial with the crescent
+void onionDome(float cx, float by, float R, float H, const Color& c, const Color& gold, const Color& sky)
+{
+    const int N = 28;
+    auto rad = [&](float u) { return R * (1.0f + 0.25f * std::sin(3.4558f * u)) * std::cos(1.5708f * std::pow(u, 1.5f)); };
+    for (int side = -1; side <= 1; side += 2)
+    {
+        glBegin(GL_TRIANGLE_FAN);
+        const Color k = side < 0 ? c : shade(c, 0.80f);
+        setColor(k); glVertex2f(cx, by + H * 0.35f);
+        for (int i = 0; i <= N; i++) { const float u = (float)i / N; glVertex2f(cx + side * rad(u), by + H * u); }
+        glVertex2f(cx, by);
+        glEnd();
+    }
+    setColor(withAlpha(rgb(1, 1, 1), 0.25f));                           // highlight on the lit side
+    glBegin(GL_TRIANGLE_STRIP);
+    for (int i = 2; i <= N - 6; i++) { const float u = (float)i / N, r = rad(u); glVertex2f(cx - r * 0.62f, by + H * u); glVertex2f(cx - r * 0.42f, by + H * u); }
+    glEnd();
+    setColor(shade(c, 0.65f)); rect(cx - R * 1.02f, by - 0.02f, cx + R * 1.02f, by + 0.03f);   // the band at the base
+    setColor(gold);
+    rect(cx - 0.012f, by + H, cx + 0.012f, by + H + 0.16f);
+    circle(cx, by + H + 0.05f, 0.03f, 10); circle(cx, by + H + 0.11f, 0.022f, 10);
+    crescent(cx, by + H + 0.21f, 0.045f, gold, sky);
+}
+
+void pictogram(float x, float y, bool woman, const Color& plate)
+{
+    setColor(plate); rect(x - 0.07f, y - 0.07f, x + 0.07f, y + 0.07f);
+    setColor(rgb(1, 1, 1));
+    if (woman) { tri(x - 0.04f, y - 0.05f, x + 0.04f, y - 0.05f, x, y + 0.04f); circle(x, y + 0.03f, 0.026f, 10); setColor(plate); circle(x, y + 0.026f, 0.013f, 8); }
+    else { circle(x, y + 0.03f, 0.018f, 10); quad(x - 0.03f, y - 0.05f, x + 0.03f, y - 0.05f, x + 0.024f, y + 0.008f, x - 0.024f, y + 0.008f); rect(x - 0.02f, y + 0.042f, x + 0.02f, y + 0.054f); }
+}
+
+// The mosque, seen from the south (north = up the screen, west = left). Two prayer halls stand
+// SIDE BY SIDE on the same floor, divided by a solid wall that also splits the forecourt:
+//  - the men's hall (west, with the big dome) has its door on the west side, by the road from the fair
+//  - the women's hall (east, with its own dome) has its door on the east side, behind a privacy screen
+//  - the mihrab apse is on the WEST wall: the qibla from Bangladesh is ~277 deg (west)
+//  - the minaret rises from the dividing wall
 void drawMosque(float x, float y, float w, float t)
 {
     glPushMatrix(); glTranslatef(x, y, 0); glScalef(w, w, 1);
     const Color wall0 = rgb(0.90f, 0.88f, 0.82f), wall1 = rgb(0.99f, 0.98f, 0.94f), green = rgb(0.16f, 0.52f, 0.36f), gold = rgb(0.95f, 0.78f, 0.25f);
-    setColor(rgb(0, 0, 0, 0.18f)); ellipse(0.0f, 0, 1.75f, 0.12f);
-    // mihrab apse on the west wall (left) with its small dome: the direction of prayer
-    rectV(-1.32f, 0.0f, -1.02f, 0.62f, wall0, wall1);
-    dome(-1.17f, 0.62f, 0.15f, 0.18f, green);
-    // men's prayer hall
-    rectV(-1.05f, 0.0f, 0.35f, 0.90f, wall0, wall1);
-    setColor(green); rect(-1.08f, 0.86f, 0.38f, 0.94f);
-    for (float cx = -0.95f; cx <= 0.31f; cx += 0.105f) { setColor(gold); tri(cx, 0.94f, cx + 0.10f, 0.94f, cx + 0.05f, 1.00f); }   // crenellation
-    for (float wx : {-0.80f, -0.55f, 0.05f, 0.25f}) archWindow(wx, 0.30f, 0.14f, 0.38f, rgb(0.35f, 0.55f, 0.65f));
-    archWindow(-0.28f, 0.0f, 0.30f, 0.62f, green);                                  // men's door
-    setColor(gold); rect(-0.30f, 0.0f, -0.26f, 0.55f);
-    // the big dome on a drum, golden finial and crescent
-    rectV(-0.62f, 0.94f, 0.06f, 1.10f, wall0, wall1);
-    dome(-0.28f, 1.10f, 0.42f, 0.50f, rgb(0.95f, 0.95f, 0.93f));
-    setColor(rgb(0.80f, 0.82f, 0.80f, 0.5f)); dome(-0.16f, 1.10f, 0.18f, 0.42f, rgb(0.86f, 0.88f, 0.86f));
-    setColor(gold); rect(-0.29f, 1.60f, -0.27f, 1.76f); crescent(-0.28f, 1.80f, 0.05f, gold, rgb(0.95f, 0.95f, 0.93f));
-    // women's prayer hall: its own block and door, lattice windows for privacy
-    rectV(0.38f, 0.0f, 1.05f, 0.70f, wall0, wall1);
-    setColor(rgb(0.55f, 0.25f, 0.35f)); rect(0.36f, 0.66f, 1.07f, 0.74f);
-    dome(0.72f, 0.74f, 0.16f, 0.20f, rgb(0.55f, 0.25f, 0.35f));
-    for (float wx : {0.50f, 0.94f})
+    const Color plum = rgb(0.52f, 0.26f, 0.42f), stone = rgb(0.86f, 0.83f, 0.76f), sky = rgb(0.72f, 0.85f, 1.0f, 0.0f);
+    const bool lit = theme::cur().windowsLit > 0.5f;
+    const Color glass = lit ? rgb(1.0f, 0.86f, 0.50f) : rgb(0.35f, 0.55f, 0.65f);
+    const Color doorC = lit ? rgb(1.0f, 0.86f, 0.50f) : rgb(0.35f, 0.22f, 0.12f);
+    setColor(rgb(0, 0, 0, 0.18f)); ellipse(-0.10f, 0, 1.85f, 0.14f);
+    // forecourts: one for each hall, split by the dividing wall
+    setColor(rgb(0.80f, 0.87f, 0.80f)); rect(-1.62f, -0.30f, -0.05f, 0.0f);          // men's forecourt (green-grey paving)
+    setColor(rgb(0.90f, 0.82f, 0.87f)); rect(0.05f, -0.30f, 1.48f, 0.0f);            // women's forecourt (rose paving)
+
+    // ---- men's hall (west) ----
+    rectV(-1.72f, 0.0f, -1.52f, 0.52f, wall0, wall1);                                  // the mihrab apse on the west wall
+    onionDome(-1.62f, 0.52f, 0.11f, 0.20f, green, gold, sky);
+    rectV(-1.55f, 0.0f, -0.06f, 0.82f, wall0, wall1);
+    setColor(green); rect(-1.58f, 0.78f, -0.04f, 0.86f);
+    for (float cx = -1.52f; cx <= -0.14f; cx += 0.10f) { setColor(gold); tri(cx, 0.86f, cx + 0.09f, 0.86f, cx + 0.045f, 0.92f); }
+    for (float wx : {-0.82f, -0.55f, -0.28f}) archWindow(wx, 0.26f, 0.15f, 0.40f, glass);
+    archWindow(-1.20f, 0.0f, 0.26f, 0.56f, green);                                     // the men's door (west side)
+    archWindow(-1.20f, 0.0f, 0.20f, 0.50f, doorC);
+    pictogram(-1.20f, 0.66f, false, green);
+    // the big dome on its drum
+    rectV(-1.08f, 0.86f, -0.50f, 1.00f, wall0, wall1);
+    for (float dx = -1.00f; dx <= -0.58f; dx += 0.14f) archWindow(dx, 0.88f, 0.05f, 0.10f, glass);
+    onionDome(-0.79f, 1.00f, 0.32f, 0.62f, green, gold, sky);
+
+    // ---- the dividing wall (and the minaret on it) ----
+    rectV(-0.08f, -0.34f, 0.08f, 0.95f, shade(wall0, 0.78f), shade(wall0, 0.95f));    // runs from the courtyard into the building
+    setColor(shade(stone, 0.60f)); rect(-0.08f, -0.34f, 0.08f, -0.28f);
+    setColor(gold); rect(-0.09f, 0.30f, 0.09f, 0.33f);
+    rectV(-0.11f, 0.95f, 0.11f, 1.55f, wall0, wall1);
+    setColor(green); rect(-0.16f, 1.52f, 0.16f, 1.58f); rect(-0.16f, 1.95f, 0.16f, 2.00f);
+    rectV(-0.08f, 1.58f, 0.08f, 1.95f, wall0, wall1);
+    archWindow(0.0f, 1.66f, 0.05f, 0.16f, glass);
+    onionDome(0.0f, 2.00f, 0.10f, 0.22f, green, gold, sky);
+
+    // ---- women's hall (east) ----
+    rectV(0.06f, 0.0f, 1.40f, 0.74f, wall0, wall1);
+    setColor(plum); rect(0.04f, 0.70f, 1.42f, 0.78f);
+    for (float cx = 0.10f; cx <= 1.32f; cx += 0.10f) { setColor(gold); tri(cx, 0.78f, cx + 0.09f, 0.78f, cx + 0.045f, 0.83f); }
+    for (float wx : {0.30f, 0.58f, 0.86f})
     {
-        archWindow(wx, 0.28f, 0.14f, 0.30f, rgb(0.55f, 0.25f, 0.35f));
-        setColor(rgb(0.95f, 0.90f, 0.80f)); for (int i = 0; i < 3; i++) { rect(wx - 0.07f, 0.31f + i * 0.07f, wx + 0.07f, 0.32f + i * 0.07f); }   // jali
+        archWindow(wx, 0.24f, 0.14f, 0.34f, lit ? rgb(1.0f, 0.86f, 0.50f) : plum);
+        setColor(rgb(0.95f, 0.90f, 0.80f)); for (int i = 0; i < 3; i++) rect(wx - 0.07f, 0.28f + i * 0.07f, wx + 0.07f, 0.29f + i * 0.07f);   // jali screens
     }
-    archWindow(0.72f, 0.0f, 0.22f, 0.48f, rgb(0.55f, 0.25f, 0.35f));                 // women's door
-    // minaret (north-east corner)
-    rectV(1.12f, 0.0f, 1.30f, 2.05f, wall0, wall1);
-    setColor(green); rect(1.08f, 1.40f, 1.34f, 1.48f); rect(1.08f, 1.92f, 1.34f, 1.98f);
-    setColor(rgb(0.35f, 0.55f, 0.65f)); rect(1.18f, 1.60f, 1.24f, 1.80f);
-    setColor(green); tri(1.08f, 2.05f, 1.34f, 2.05f, 1.21f, 2.45f);
-    setColor(gold); rect(1.205f, 2.45f, 1.215f, 2.55f); crescent(1.21f, 2.60f, 0.045f, gold, rgb(0.72f, 0.85f, 1.0f, 0.0f));
-    // at night the windows glow
-    if (theme::cur().windowsLit > 0.5f)
-    {
-        const bool oldTint = gfx::useTint; gfx::useTint = false;
-        for (float wx : {-0.80f, -0.55f, 0.05f, 0.25f}) archWindow(wx, 0.30f, 0.14f, 0.38f, rgb(1.0f, 0.86f, 0.50f, 0.9f));
-        setColor(rgb(1.0f, 0.86f, 0.50f, 0.9f)); rect(1.18f, 1.60f, 1.24f, 1.80f);
-        gfx::useTint = oldTint;
-    }
+    archWindow(1.18f, 0.0f, 0.22f, 0.50f, plum);                                       // the women's door (east side)
+    archWindow(1.18f, 0.0f, 0.16f, 0.44f, doorC);
+    pictogram(1.18f, 0.60f, true, plum);
+    rectV(0.98f, -0.20f, 1.40f, 0.22f, shade(wall0, 0.92f), wall0);                   // privacy screen in front of the women's door
+    setColor(plum); rect(0.98f, 0.18f, 1.40f, 0.22f);
+    rectV(0.46f, 0.78f, 1.00f, 0.90f, wall0, wall1);
+    onionDome(0.73f, 0.90f, 0.25f, 0.48f, green, gold, sky);
+
     (void)t;
     glPopMatrix();
 }
@@ -871,6 +927,35 @@ void drawPerson(float x, float y, float h, const Color& shirt, const Color& hair
     (void)child;
 }
 
+// a tiny worshipper in profile, facing west (left): 0 standing, 1 bowing, 2 prostrating, 3 sitting
+void drawWorshipper(float x, float y, float s, int pose, int id)
+{
+    const Color robe = (id % 3) ? rgb(0.97f, 0.97f, 0.95f) : rgb(0.85f, 0.90f, 0.95f), skin = rgb(0.80f, 0.60f, 0.44f);
+    setColor(rgb(0, 0, 0, 0.15f)); ellipse(x, y, 0.30f * s, 0.06f * s, 10);
+    switch (pose)
+    {
+    case 1:                                                                    // ruku: the back level, hands on the knees
+        setColor(robe); rect(x - 0.02f * s, y, x + 0.12f * s, y + 0.48f * s); rect(x - 0.42f * s, y + 0.40f * s, x + 0.12f * s, y + 0.58f * s);
+        setColor(skin); circle(x - 0.50f * s, y + 0.48f * s, 0.11f * s, 8);
+        setColor(rgb(1, 1, 1)); circle(x - 0.55f * s, y + 0.52f * s, 0.07f * s, 8);
+        break;
+    case 2:                                                                    // sujood: forehead on the ground
+        setColor(robe); ellipse(x + 0.06f * s, y + 0.14f * s, 0.20f * s, 0.14f * s, 10); quad(x - 0.38f * s, y + 0.02f * s, x + 0.05f * s, y + 0.06f * s, x + 0.10f * s, y + 0.26f * s, x - 0.30f * s, y + 0.18f * s);
+        setColor(skin); circle(x - 0.42f * s, y + 0.08f * s, 0.10f * s, 8);
+        break;
+    case 3:                                                                    // sitting on the heels
+        setColor(robe); ellipse(x, y + 0.12f * s, 0.20f * s, 0.12f * s, 10); rect(x - 0.10f * s, y + 0.10f * s, x + 0.10f * s, y + 0.46f * s);
+        setColor(skin); circle(x - 0.02f * s, y + 0.56f * s, 0.11f * s, 8);
+        setColor(rgb(1, 1, 1)); ellipse(x - 0.02f * s, y + 0.62f * s, 0.11f * s, 0.06f * s, 8);
+        break;
+    default:                                                                   // qiyam: standing
+        setColor(robe); rect(x - 0.11f * s, y, x + 0.11f * s, y + 0.62f * s);
+        setColor(skin); circle(x - 0.01f * s, y + 0.73f * s, 0.11f * s, 8);
+        setColor(rgb(1, 1, 1)); ellipse(x - 0.01f * s, y + 0.80f * s, 0.11f * s, 0.06f * s, 8);
+        break;
+    }
+}
+
 // ---- villagers walking along the roads ------------------------------------
 struct Road { std::vector<cg::V2> p; };
 std::vector<Road> roads;
@@ -899,7 +984,7 @@ const float HOUSES[][3] = {
     {0.04f, -0.035f, 0}, {0.13f, -0.030f, 2}, {0.31f, -0.040f, 1}, {0.70f, -0.025f, 0}, {0.78f, -0.045f, 3},          // back street
     {-0.05f, -0.14f, 1}, {0.585f, -0.73f, 3}, {0.86f, -0.43f, 2}, {0.96f, -0.56f, 1}, {0.88f, -0.62f, 3},               // east side
     {0.28f, -0.66f, 2}, {0.34f, -0.78f, 0}, {0.47f, -0.80f, 1}, {0.62f, -0.79f, 3}, {0.12f, -0.82f, 2}, {0.68f, -0.62f, 0},   // south street
-    {-0.34f, -0.45f, 1}, {-0.26f, -0.77f, 2}, {-0.24f, -0.60f, 0}, {0.60f, -0.36f, 2}};                                  // west / centre
+    {-0.34f, -0.45f, 1}, {-0.26f, -0.77f, 2}, {-0.24f, -0.60f, 0}, {0.63f, -0.27f, 2}};                                // west / centre
 const float SHOPS[][2] = {{world::MARKET_X - 0.11f, world::MARKET_Y + 0.035f}, {world::MARKET_X + 0.11f, world::MARKET_Y + 0.035f}, {world::MARKET_X + 0.13f, world::MARKET_Y - 0.055f}};   // bakery, grocer, florist
 const float TREES[][3] = {{-0.30f, -0.15f, 0.12f}, {0.00f, -0.10f, 0.10f}, {0.40f, -0.08f, 0.09f}, {0.62f, -0.06f, 0.09f}, {0.99f, -0.30f, 0.12f},
     {0.74f, -0.66f, 0.10f}, {0.24f, -0.84f, 0.13f}, {0.30f, -0.30f, 0.09f}, {-0.26f, -0.50f, 0.12f},
@@ -953,7 +1038,7 @@ void initVillage()
       roads.push_back(Road{{V2(0.40f, -0.15f), V2(dt.x + 0.01f, dt.y + 0.02f), V2(dt.x, dt.y - 0.005f)}}); }           // station road -> the detective
     roads.push_back(Road{{V2(0.80f, -0.24f), V2(0.86f, -0.16f), V2(0.90f, -0.13f)}});                                   // to the fire station
     roads.push_back(Road{{V2(FX + 0.28f, -0.34f), V2(world::MOSQUE_X - 0.18f, world::MOSQUE_Y - 0.01f)}});             // fair -> mosque
-    roads.push_back(Road{{V2(world::MOSQUE_X + 0.05f, world::MOSQUE_Y - 0.02f), V2(MX, MY + 0.05f)}});                 // mosque -> market
+    roads.push_back(Road{{V2(world::MOSQUE_X + 0.10f, world::MOSQUE_Y - 0.02f), V2(MX, MY + 0.05f)}});                 // mosque -> market
 }
 
 const char* villageHover(float x, float y)
@@ -1038,7 +1123,9 @@ void drawVillageLive(double time, bool still, float mx, float my)
     // who is out at this hour: streets busy by day and empty from 22:00 to 05:00 (everyone at home);
     // the fair stays lively until late and is empty from 02:00 to 05:00 (fairlogic.cpp)
     const float hour = theme::localHour();
-    const float streetCrowd = fair::villageCrowd(hour), fairCrowdNow = fair::fairCrowd(hour);
+    // congregation time: the whole village is at the mosque, nobody is out anywhere else
+    const bool  jamaah = mosque::jamaahNow().active;
+    const float streetCrowd = jamaah ? 0.0f : fair::villageCrowd(hour), fairCrowdNow = jamaah ? 0.0f : fair::fairCrowd(hour);
     const bool  kidsOut = streetCrowd > 0.3f && hour >= 7.0f && hour < 18.5f;
     auto out = [](float crowd, uint32_t id) { return cg::hashU(id * 2654435761u + 5u) < crowd; };
     struct It { float y; std::function<void()> f; };
@@ -1085,6 +1172,20 @@ void drawVillageLive(double time, bool still, float mx, float my)
     add(world::STATION_Y, [=]() { drawStationBuilding(world::STATION_X, world::STATION_Y, 0.07f * S(world::STATION_Y)); });
     add(-0.12f, [=]() { drawWindmillV(-0.52f, -0.12f, 0.085f * S(-0.12f), t); });          // on the golden field behind the pond
     add(world::MOSQUE_Y, [=]() { drawMosque(world::MOSQUE_X, world::MOSQUE_Y, 0.088f * S(world::MOSQUE_Y), t); });
+    if (jamaah)
+    {
+        // the men's hall is full: two more rows pray outside on its forecourt, facing the qibla (west),
+        // moving with the imam (standing, bowing, prostrating, sitting)
+        const int pose = mosque::jamaahPose();
+        const float w = 0.088f * S(world::MOSQUE_Y);
+        for (int r = 0; r < 2; r++)
+            for (int k = 0; k < 7; k++)
+            {
+                const float y = world::MOSQUE_Y - (0.10f + 0.12f * r) * w, x = world::MOSQUE_X + (-1.45f + 0.20f * k + 0.05f * r) * w;
+                add(y, [=]() { drawWorshipper(x, y, 0.042f * S(y), pose, k + r * 7); });
+            }
+    }
+
     add(-0.035f, [=]() { drawTower(-0.12f, -0.035f, 0.036f * S(-0.035f), time); });            // old watch tower by the tunnel
     { const world::Place& p = world::place(world::PlaceKind::Police);      add(p.y, [=]() { drawPolice(p.x, p.y, 0.065f * S(p.y), t); }); }
     { const world::Place& p = world::place(world::PlaceKind::Detective);   add(p.y, [=]() { drawDetective(p.x, p.y, 0.070f * S(p.y), t); }); }
@@ -1267,17 +1368,26 @@ void drawVillageLive(double time, bool still, float mx, float my)
     {
         const bool old = gfx::useTint; gfx::useTint = false;
         glBlendFunc(GL_SRC_ALPHA, GL_ONE);
-        for (int f = 0; f < 3; f++)
+        // every rocket is launched from inside the fairground and bursts above it:
+        //  - high ones reach the sky (above the horizon) and bloom as round shells (vertically)
+        //  - low ones burst just over the fair and bloom flat, as a ring seen in perspective (horizontally)
+        for (int f = 0; f < 4; f++)
         {
-            const float cyc = 3.2f + f * 0.7f, ph = std::fmod(t + f * 1.3f, cyc) / cyc;
-            const float cx = 0.22f + 0.30f * cg::hashU((uint32_t)((t + f * 1.3f) / cyc) * 7u + f), cy = 0.02f + 0.06f * f;
+            const float cyc = 3.0f + f * 0.6f, ph = std::fmod(t + f * 1.1f, cyc) / cyc;
+            const uint32_t id = (uint32_t)((t + f * 1.1f) / cyc) * 7u + f;
+            const float lx = world::FAIR_X + world::FAIR_RX * 0.75f * (2.0f * cg::hashU(id) - 1.0f);   // launch point on the fairground
+            const float ly = world::FAIR_Y + world::FAIR_RY * 0.5f * (2.0f * cg::hashU(id + 3u) - 1.0f);
+            const bool  high = (f & 1) == 0;
+            const float cy = high ? world::HORIZON_Y + 0.04f + 0.08f * cg::hashU(id + 5u) : ly + 0.06f + 0.04f * cg::hashU(id + 5u);
             const Color c = SH2[(f * 2 + (int)((t + f) / cyc)) % 6];
-            if (ph < 0.25f) { setColor(withAlpha(c, 0.8f)); circle(cx, -0.30f + (cy + 0.30f) * ph / 0.25f, 0.004f, 6); continue; }
+            if (ph < 0.25f) { setColor(withAlpha(c, 0.8f)); circle(lx, ly + (cy - ly) * ph / 0.25f, 0.004f, 6); continue; }
             const float e = (ph - 0.25f) / 0.75f;
-            for (int k2 = 0; k2 < 16; k2++)
+            const float R = high ? 0.075f : 0.06f, flat = high ? 0.85f : 0.32f;   // flat: the ring lies on the ground plane
+            for (int k2 = 0; k2 < 18; k2++)
             {
-                const float a = 6.2832f * k2 / 16.0f, r = 0.07f * std::sqrt(e);
-                setColor(withAlpha(c, 0.9f * (1.0f - e))); circle(cx + std::cos(a) * r, cy + std::sin(a) * r * 0.8f - 0.03f * e * e, 0.0045f, 6);
+                const float a = 6.2832f * k2 / 18.0f, r = R * std::sqrt(e);
+                const float fall = high ? 0.03f * e * e : 0.008f * e;
+                setColor(withAlpha(c, 0.9f * (1.0f - e))); circle(lx + std::cos(a) * r, cy + std::sin(a) * r * flat - fall, 0.0045f, 6);
             }
         }
         glBlendFunc(GL_SRC_ALPHA, GL_ONE_MINUS_SRC_ALPHA);
@@ -1299,7 +1409,8 @@ void drawVillageLive(double time, bool still, float mx, float my)
                 bool open = false;                              // can this place be visited yet?
                 for (const world::Place& p : world::PLACES) if (p.name == nm) open = p.visitable;
                 const char* sub = open ? "click to visit" : "under construction";
-                if (std::strcmp(nm, "Mosque") == 0) sub = "men's hall + women's hall - click to visit";
+                if (std::strcmp(nm, "Mosque") == 0) sub = "men's hall (west door) | women's hall (east door) - click to visit";
+                else if (mosque::jamaahNow().active) { sub = "closed: congregation time"; open = false; }
                 const float w = std::max(ui::textWidth(nm, 0.0060f), ui::textWidth(sub, 0.0042f)) * 0.5f + 0.04f;
                 setColor(rgb(0.08f, 0.10f, 0.20f, 0.80f)); rect(sx - w, sy - 0.055f, sx + w, sy + 0.06f);
                 ui::drawText(sx, sy + 0.002f, 0.0060f, rgb(1.0f, 0.95f, 0.75f), nm, true);

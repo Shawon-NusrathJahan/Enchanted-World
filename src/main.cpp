@@ -233,6 +233,7 @@ static void keyCallback(GLFWwindow* window, int key, int, int action, int)
     case GLFW_KEY_EQUAL:
     case GLFW_KEY_KP_ADD: game::add(game::Where::Fair, 100, "TEST: +100 points"); break;   // testing the fair
     case GLFW_KEY_SPACE:  toggleAnimation(); break;
+    case GLFW_KEY_J:      mosque::startJamaahNow(); break;                // demo: the congregation of this waqt starts now
     case GLFW_KEY_R:      scenes::restartFromBeginning(now); break;
     case GLFW_KEY_0:      scenes::current = SceneId::Intro; jumpToPhase(PHASE_TITLE, now); break;
     case GLFW_KEY_1:      scenes::current = SceneId::Intro; jumpToPhase(PHASE_OPENING, now); break;

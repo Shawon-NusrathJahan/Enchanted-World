@@ -107,7 +107,7 @@ void setOverrideHour(float h) { overrideHour = h; sinceRead = 100.0; retarget();
 
 void cycleOverride()      // none -> early morning -> midday -> noon -> evening -> night -> deep night -> none
 {
-    static const float HOURS[MODE_COUNT] = {7.0f, 11.0f, 13.5f, 17.5f, 21.5f, 2.0f};
+    static const float HOURS[MODE_COUNT] = {7.0f, 11.0f, 14.0f, 17.5f, 21.5f, 2.0f};
     if (overrideHour < 0.0f) overrideHour = HOURS[0];
     else
     {

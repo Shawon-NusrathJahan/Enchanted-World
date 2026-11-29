@@ -25,7 +25,7 @@ constexpr float DEEP_NIGHT_START    = 0.0f;    // 00:00 - 05:00  deep night (ver
 
 // ---- DEMO: show one time of day no matter what the computer clock says ----------
 // -1 = follow the real clock. For a demonstration put one of these hours here and rebuild:
-//    7 = early morning   11 = midday   13.5 = noon   17.5 = evening   21.5 = night   2 = deep night
+//    7 = early morning   11 = midday   14 = noon   17.5 = evening   21.5 = night   2 = deep night
 constexpr float DEMO_HOUR = -1.0f;
 
 struct Params

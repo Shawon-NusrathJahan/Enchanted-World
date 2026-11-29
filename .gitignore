@@ -5,3 +5,8 @@ cmake-build-*/
 *.ppm
 .vscode/
 .idea/
+/CMakeCache.txt
+/CMakeFiles/
+/build.ninja
+/cmake_install.cmake
+.ninja_*

@@ -4,6 +4,8 @@
 #include "fair_models.h"
 #include "fairlogic.h"
 #include "game.h"
+#include "mosque.h"
+
 #include "gfx3d.h"
 #include "theme.h"
 
@@ -639,9 +641,26 @@ void updateSparks(float dt, bool night)
         {
             fireworkT = 2.8f;
             uint32_t s = (uint32_t)(simT * 977.0f);
-            const V3 at = CIRCUS + V3((frand(s) - 0.5f) * 30.0f, 28.0f + 10.0f * frand(s), -10.0f + (frand(s) - 0.5f) * 10.0f);
             const Color cs[5] = {rgb(1, 0.3f, 0.3f), rgb(1, 0.85f, 0.3f), rgb(0.4f, 0.7f, 1), rgb(0.5f, 1, 0.5f), rgb(1, 0.5f, 1)};
-            popSparks(at, cs[(int)(frand(s) * 5) % 5], 140, 9.0f);
+            const Color c = cs[(int)(frand(s) * 5) % 5];
+            // always over the fairground: the burst stays well inside the fence (EDGE), so no spark leaves the fair
+            const float inner = EDGE - 16.0f;
+            const float bx = (frand(s) - 0.5f) * 2.0f * inner, bz = (frand(s) - 0.5f) * 2.0f * inner;
+            if (frand(s) < 0.6f)
+            {
+                // high in the sky: a round shell that blooms in every direction (vertically too)
+                popSparks(V3(bx, 28.0f + 8.0f * frand(s), bz), c, 140, 9.0f);
+            }
+            else
+            {
+                // low over the fair: a flat ring that blooms horizontally, parallel to the ground
+                const V3 at(bx, 13.0f + 3.0f * frand(s), bz);
+                for (int i = 0; i < 110; i++)
+                {
+                    const float a = 6.2832f * i / 110.0f, sp = 7.0f * (0.85f + 0.3f * frand(s));
+                    sparks.push_back(Spark{at, V3(std::cos(a) * sp, (frand(s) - 0.5f) * 1.2f, std::sin(a) * sp), 1.1f + 0.5f * frand(s), c});
+                }
+            }
         }
     }
     for (Spark& p : sparks)
@@ -811,7 +830,7 @@ void update(double dtd, const ui::Mouse& m)
     const float dt = (float)dtd;
     simT += dt; modeT += dt;
     const bool night = g3d::sunFromClock().night > 0.5f;
-    crowd = fair::fairCrowd(theme::localHour());
+        crowd = mosque::jamaahNow().active ? 0.0f : fair::fairCrowd(theme::localHour());   // congregation time: everyone is at the mosque
     fairw::crowdNow = crowd;
 
     // the rides keep turning
