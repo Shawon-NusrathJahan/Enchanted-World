@@ -693,13 +693,6 @@ void drawPostOffice(float x, float y, float w, float t)
     setColor(theme::cur().windowsLit > 0.5f ? rgb(1.0f, 0.85f, 0.45f) : rgb(0.50f, 0.30f, 0.18f)); rect(-0.11f, 0.11f, -0.01f, 0.60f); rect(0.01f, 0.11f, 0.11f, 0.60f);
     setColor(rgb(1, 1, 1));
     for (float cx : {-0.33f, -0.20f, 0.20f, 0.33f}) { rect(cx - 0.035f, 0.09f, cx + 0.035f, 0.84f); rect(cx - 0.05f, 0.82f, cx + 0.05f, 0.86f); rect(cx - 0.05f, 0.09f, cx + 0.05f, 0.12f); }
-    // flag on the roof
-    setColor(rgb(0.35f, 0.30f, 0.28f)); rect(-0.005f, 1.62f, 0.015f, 2.05f);
-    {
-        const float f = 0.04f * std::sin(t * 4.0f);
-        setColor(rgb(0.0f, 0.42f, 0.31f)); quad(0.015f, 2.05f, 0.33f, 2.05f + f, 0.33f, 1.85f + f, 0.015f, 1.85f);
-        setColor(rgb(0.86f, 0.10f, 0.16f)); circle(0.15f, 1.95f + f * 0.5f, 0.055f, 12);
-    }
     // red pillar box by the steps
     setColor(postRed); rect(-0.62f, 0.0f, -0.48f, 0.40f); dome(-0.55f, 0.40f, 0.075f, 0.07f, postRed);
     setColor(rgb(0.10f, 0.10f, 0.10f)); rect(-0.60f, 0.31f, -0.50f, 0.33f);
@@ -961,7 +954,6 @@ void initVillage()
     roads.push_back(Road{{V2(0.80f, -0.24f), V2(0.86f, -0.16f), V2(0.90f, -0.13f)}});                                   // to the fire station
     roads.push_back(Road{{V2(FX + 0.28f, -0.34f), V2(world::MOSQUE_X - 0.18f, world::MOSQUE_Y - 0.01f)}});             // fair -> mosque
     roads.push_back(Road{{V2(world::MOSQUE_X + 0.05f, world::MOSQUE_Y - 0.02f), V2(MX, MY + 0.05f)}});                 // mosque -> market
-    
 }
 
 const char* villageHover(float x, float y)
@@ -1099,7 +1091,7 @@ void drawVillageLive(double time, bool still, float mx, float my)
     { const world::Place& p = world::place(world::PlaceKind::FireStation); add(p.y, [=]() { drawFireStation(p.x, p.y, 0.065f * S(p.y), t); }); }
     { const world::Place& p = world::place(world::PlaceKind::School);      add(p.y, [=]() { drawSchool(p.x, p.y, 0.070f * S(p.y), t); }); }
     { const world::Place& p = world::place(world::PlaceKind::Library);     add(p.y, [=]() { drawLibrary(p.x, p.y, 0.065f * S(p.y)); }); }
-    { const world::Place& p = world::place(world::PlaceKind::PostOffice);  add(p.y, [=]() { drawPostOffice(p.x, p.y, 0.062f * S(p.y)); }); }
+    { const world::Place& p = world::place(world::PlaceKind::PostOffice);  add(p.y, [=]() { drawPostOffice(p.x, p.y, 0.092f * S(p.y), t); }); }
     add(world::COTTAGE_Y, [=]() { drawHouse(world::COTTAGE_X, world::COTTAGE_Y, 0.105f, 0, false, time); if (!still) { glPushMatrix(); glTranslatef(world::COTTAGE_X, world::COTTAGE_Y, 0); glScalef(0.105f, 0.105f, 1); drawSmoke(0.27f, 1.26f, time); glPopMatrix(); } });
 
     // ---- the village fair (positions relative to world::FAIR_X) ----
@@ -1307,7 +1299,7 @@ void drawVillageLive(double time, bool still, float mx, float my)
                 bool open = false;                              // can this place be visited yet?
                 for (const world::Place& p : world::PLACES) if (p.name == nm) open = p.visitable;
                 const char* sub = open ? "click to visit" : "under construction";
-                if (std::strcmp(nm, "Mosque") == 0) sub = "men's hall + women's hall - under construction";
+                if (std::strcmp(nm, "Mosque") == 0) sub = "men's hall + women's hall - click to visit";
                 const float w = std::max(ui::textWidth(nm, 0.0060f), ui::textWidth(sub, 0.0042f)) * 0.5f + 0.04f;
                 setColor(rgb(0.08f, 0.10f, 0.20f, 0.80f)); rect(sx - w, sy - 0.055f, sx + w, sy + 0.06f);
                 ui::drawText(sx, sy + 0.002f, 0.0060f, rgb(1.0f, 0.95f, 0.75f), nm, true);
@@ -1409,7 +1401,7 @@ void drawPlaceVignette(world::PlaceKind k, float x, float y, float s, float t, b
     case PlaceKind::FireStation: drawFireStation(x, y, 0.045f * s, t); break;
     case PlaceKind::School:      drawSchool(x, y, 0.040f * s, t); break;
     case PlaceKind::Library:     drawLibrary(x, y, 0.050f * s); break;
-    case PlaceKind::PostOffice:  drawPostOffice(x, y, 0.050f * s); break;
+    case PlaceKind::PostOffice:  drawPostOffice(x, y, 0.040f * s, t); break;
     case PlaceKind::Mosque:      drawMosque(x, y, 0.040f * s, t); break;
     }
 }

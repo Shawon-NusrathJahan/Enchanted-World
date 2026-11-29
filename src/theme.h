@@ -23,6 +23,11 @@ constexpr float EVENING_START       = 16.5f;   // 16:30 - 19:00  evening (sunset
 constexpr float NIGHT_START         = 19.0f;   // 19:00 - 24:00  night (moon, some stars, lit windows)
 constexpr float DEEP_NIGHT_START    = 0.0f;    // 00:00 - 05:00  deep night (very dark, a sky full of stars)
 
+// ---- DEMO: show one time of day no matter what the computer clock says ----------
+// -1 = follow the real clock. For a demonstration put one of these hours here and rebuild:
+//    7 = early morning   11 = midday   13.5 = noon   17.5 = evening   21.5 = night   2 = deep night
+constexpr float DEMO_HOUR = -1.0f;
+
 struct Params
 {
     gfx::Color tint;         // multiplied into every scene colour

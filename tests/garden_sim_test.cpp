@@ -19,7 +19,7 @@ static void step(int n, bool interactive = true) { for (int i = 0; i < n; i++) {
 int main()
 {
     S = AnimState{}; S.time = 40.0; S.phase = PHASE_LIVING_GARDEN; S.gardenBlend = 1.0f;
-    theme::init(); theme::setOverrideHour(12.0f);
+    theme::init(); theme::setOverrideHour(11.0f);
     init();
 
     std::printf("== 1. initial state ==\n");

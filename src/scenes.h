@@ -10,7 +10,7 @@
 
 #include "animation.h"
 
-enum class SceneId { Intro, Garden, Playground, Station, HospitalOutside, HospitalInside, Lab3D, Fair };
+enum class SceneId { Intro, Garden, Playground, Station, HospitalOutside, HospitalInside, Lab3D, Fair, Mosque };
 
 namespace scenes
 {
@@ -26,6 +26,8 @@ void        updateLocation(double dt);                 // advances the active lo
 void        drawLocation(const AnimState& s);          // every scene except Intro / Garden
 void        drawUI(const AnimState& s, double now);    // buttons, pop-up, clock label (also handles clicks)
 const char* name(SceneId id);
+bool        modalOpen();                               // Settings or the mosque pop-up is open (the scene gets no clicks)
+bool        closeModal();                              // Esc: closes an open pop-up; false if none was open
 
 }   // namespace scenes
 

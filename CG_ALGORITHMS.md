@@ -41,6 +41,8 @@ No graphics library beyond OpenGL itself is used: no GLU, no GLM, no image or fo
 | Smootherstep easing (6t⁵ − 15t⁴ + 10t³) | `animation.cpp` | C²-continuous fades and transitions (title fade, cross-fades, garden blend). |
 | Two clocks: film clock + ambient clock | `animation.cpp` | The camera follows the film clock, which stops at the village until the user clicks. Water, people, smoke and the train follow an always-running clock, so the paused village stays alive. |
 | Monotone zoom path | `mountain.cpp` (`buildKeys`) | The camera's log-zoom only ever increases (no zoom-out before the reveal). The village frame keeps the last peak's zoom and tilts down onto the plateau. |
+| 2D forward kinematics + keyframe animation of salah | `mosque.cpp` (`drawPerson`, `salahPose`) | Each worshipper is a joint hierarchy (hip → thigh → shin → foot, hip → torso → arm → forearm, torso → head). Every position of the prayer (standing, bowing, prostrating, sitting) is a set of joint angles; the congregation moves between them with smoothstep-blended angles, each follower a little behind the imam. |
+| Bilinear wall mapping | `mosque.cpp` (`wallMap`) | The mihrab arch and the lattice screen are drawn flat in (u, v) and mapped onto the side wall seen in perspective. |
 | easeOutBack | `font.cpp` (`drawLogo`) | Per-letter "pop" entrance of the title logo. |
 | Quadratic / cubic Bézier curves | `cgmath.h`; `font.cpp` (logo flourishes); `game.cpp` + `game_hud.cpp` (flying "+N" score tokens); `mountain.cpp`, `garden.cpp` (water ribbons) | Curved shapes and motion paths. |
 | Arc-length re-parameterisation (`cg::ArcLength`) | `mountain.cpp` (mountain cascade, stream, ledge waterfall) | Converts a curve parameter to distance, so water streaks flow at constant speed along the Bézier ribbon. The water course is continuous: cascade → stream → waterfall → pond → river off the bottom edge. |
@@ -89,7 +91,7 @@ No graphics library beyond OpenGL itself is used: no GLU, no GLM, no image or fo
 | Algorithm | Where | What it does |
 |---|---|---|
 | Additive blending glows (`GL_SRC_ALPHA, GL_ONE`) | `gfx.h` (`glow`), sun, lamps, windows | Light sources and halos. |
-| Time-of-day colour grading (global tint) | `theme.cpp` | Sky gradients and a scene tint follow the device clock (dawn / day / evening / night). |
+| Time-of-day colour grading (global tint) | `theme.cpp` | Sky gradients and a scene tint follow the device clock (early morning / midday / noon / evening / night / deep night; deep night adds ~300 stars and a Milky Way band). |
 | Stateless analytic particle systems | `mountain.cpp` (`spray`), `garden.cpp` (splash) | Each particle's position is a closed-form function of time and its index, so no particle state is stored and the film can be scrubbed to any time. |
 | Gradient fills | `gfx.h` (`vGradient`, `rectV`) | Sky, water and walls. |
 

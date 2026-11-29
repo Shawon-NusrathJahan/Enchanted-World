@@ -89,10 +89,12 @@ float thirstMul()      // the sun dries the soil: hotter by day, slower at night
 {
     switch (theme::mode())
     {
-    case theme::MODE_DAY:       return 1.3f;
-    case theme::MODE_AFTERNOON: return 1.6f;
-    case theme::MODE_EVENING:   return 1.0f;
-    default:                    return 0.6f;
+    case theme::MODE_EARLY_MORNING: return 1.0f;
+    case theme::MODE_MIDDAY:        return 1.3f;
+    case theme::MODE_NOON:          return 1.6f;
+    case theme::MODE_EVENING:       return 1.0f;
+    case theme::MODE_NIGHT:         return 0.6f;
+    default:                        return 0.5f;
     }
 }
 

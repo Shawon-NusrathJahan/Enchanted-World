@@ -7,6 +7,7 @@
 #include "fair3d.h"
 #include "fairlogic.h"
 #include "lab3d.h"
+#include "mosque.h"
 #include "playground.h"
 #include "station.h"
 #include "theme.h"
@@ -37,6 +38,56 @@ void showToast(const char* placeName, double now)
 {
     std::snprintf(toastText, sizeof(toastText), "%s is under construction - coming soon!", placeName);
     toastStart = now;
+}
+
+// ---- Settings (gear button) and the mosque's "which side?" pop-up ----
+bool settingsOpen = false;
+bool mosqueAsk = false;
+
+void panel(float x0, float y0, float x1, float y1, const Color& head, const char* title)
+{
+    setColor(rgb(0, 0, 0, 0.50f)); rect(-WORLD_W, -1, WORLD_W, 1);
+    setColor(rgb(0.98f, 0.95f, 0.87f)); rect(x0, y0, x1, y1);
+    setColor(head); rect(x0, y1 - 0.14f, x1, y1);
+    ui::drawText(0.5f * (x0 + x1), y1 - 0.095f, 0.0080f, rgb(1, 1, 1), title, true);
+}
+bool button(float x0, float y0, float x1, float y1, const char* s, bool selected)
+{
+    const bool hov = ui::mouse.valid && ui::mouse.x > x0 && ui::mouse.x < x1 && ui::mouse.y > y0 && ui::mouse.y < y1;
+    setColor(selected ? rgb(0.20f, 0.60f, 0.42f) : hov ? rgb(0.98f, 0.75f, 0.25f) : rgb(0.90f, 0.55f, 0.20f));
+    rect(x0, y0, x1, y1);
+    if (selected) { setColor(rgb(1, 1, 1)); rect(x0, y0, x1, y0 + 0.008f); rect(x0, y1 - 0.008f, x1, y1); }
+    ui::drawText(0.5f * (x0 + x1), 0.5f * (y0 + y1) - 0.022f, 0.0062f, rgb(1, 1, 1), s, true);
+    return hov && ui::mouse.pressed;
+}
+
+void drawSettings()
+{
+    panel(-0.75f, -0.40f, 0.75f, 0.45f, rgb(0.30f, 0.32f, 0.45f), "SETTINGS");
+    ui::drawText(0, 0.17f, 0.0062f, rgb(0.20f, 0.18f, 0.28f), "Your character (the fair and the mosque):", true);
+    const bool w = game::playerWoman();
+    if (button(-0.60f, -0.06f, -0.06f, 0.08f, w ? "> Woman <" : "Woman", w)) game::setPlayerWoman(true);
+    if (button(0.06f, -0.06f, 0.60f, 0.08f, !w ? "> Man <" : "Man", !w)) game::setPlayerWoman(false);
+    if (button(-0.20f, -0.32f, 0.20f, -0.18f, "Close", false)) settingsOpen = false;
+}
+
+void drawMosqueAsk()
+{
+    panel(-0.85f, -0.45f, 0.85f, 0.45f, rgb(0.08f, 0.40f, 0.30f), "VISIT THE MOSQUE");
+    ui::drawText(0, 0.17f, 0.0062f, rgb(0.20f, 0.18f, 0.28f), "Which prayer hall would you like to visit?", true);
+    ui::drawText(0, 0.09f, 0.0048f, rgb(0.40f, 0.36f, 0.45f), "You will play as a man or a woman to match.", true);
+    const bool w = game::playerWoman();
+    bool go = false, women = w;
+    if (button(-0.70f, -0.14f, -0.06f, 0.00f, "Men's side", !w)) { go = true; women = false; }
+    if (button(0.06f, -0.14f, 0.70f, 0.00f, "Women's side", w)) { go = true; women = true; }
+    if (button(-0.20f, -0.37f, 0.20f, -0.23f, "Cancel", false)) mosqueAsk = false;
+    if (go)
+    {
+        game::setPlayerWoman(women);
+        mosque::enter(women ? mosque::Side::Women : mosque::Side::Men);
+        current = SceneId::Mosque;
+        mosqueAsk = false;
+    }
 }
 
 // compass for the village view: north is up the screen (the mosque's mihrab faces west = left)
@@ -76,6 +127,14 @@ void drawToast(double now)
 
 }   // namespace
 
+bool modalOpen() { return settingsOpen || mosqueAsk; }
+bool closeModal()
+{
+    if (!settingsOpen && !mosqueAsk) return false;
+    settingsOpen = mosqueAsk = false;
+    return true;
+}
+
 bool isIntroOrGarden() { return current == SceneId::Intro || current == SceneId::Garden; }
 
 const char* name(SceneId id)
@@ -89,6 +148,7 @@ const char* name(SceneId id)
     case SceneId::HospitalOutside: return "Hospital (outside)";
     case SceneId::Lab3D:           return "3D Lab";
     case SceneId::Fair:            return "Village Fair";
+    case SceneId::Mosque:          return "Mosque";
     default:                       return "Hospital (inside)";
     }
 }
@@ -127,6 +187,7 @@ bool hubClick(const char* placeName, double now)
         case world::PlaceKind::Station:    current = SceneId::Station; break;
         case world::PlaceKind::Hospital:   current = SceneId::HospitalOutside; break;
         case world::PlaceKind::Fair:       current = SceneId::Fair; fair3d::enter(now); break;   // 3D, first person
+        case world::PlaceKind::Mosque:     mosqueAsk = true; break;          // first: which prayer hall?
         default: showToast(p.name, now); break;
         }
         return true;
@@ -149,6 +210,12 @@ void updateLocation(double dt)
         return;
     }
     if (current == SceneId::Fair) { fair3d::update(dt, ui::mouse); return; }
+    if (current == SceneId::Mosque)
+    {
+        mosque::Input in; in.x = mx; in.y = my; in.valid = valid; in.pressed = pressed;
+        mosque::update(dt, in);
+        return;
+    }
     if (current == SceneId::Lab3D)
     {
         lab3d::Input in;
@@ -182,6 +249,7 @@ void drawLocation(const AnimState& s)
     case SceneId::Station:         station::draw(t);    break;
     case SceneId::Lab3D:           lab3d::draw(t);      break;
     case SceneId::Fair:            fair3d::draw(t);     break;
+    case SceneId::Mosque:          mosque::draw(t);     break;
     case SceneId::HospitalOutside: hospital::draw(hospital::View::Outside, t); break;
     case SceneId::HospitalInside:  hospital::draw(hospital::View::Inside, t);  break;
     default: break;                                    // Intro / Garden are drawn by main.cpp
@@ -209,14 +277,19 @@ void drawUI(const AnimState& s, double now)
     if (current == SceneId::Station)    station::drawOverlay();
     if (current == SceneId::Lab3D)      lab3d::drawOverlay();
     if (current == SceneId::Fair)       fair3d::drawOverlay();
+    if (current == SceneId::Mosque)     mosque::drawOverlay();
 
     if (s.waiting) { gfx::useTint = true; return; }       // title screen: no buttons, any click starts the film
     if (ui::backButton()) restartFromBeginning(now);
     if (!atVillageHub(s) && ui::mapButton()) goToVillage(now);         // MAP = back to the village hub
     if (ui::inventoryButton((int)fair::prizes().size(), atVillageHub(s))) inventory::toggle();   // the prize shelf
+    if (ui::settingsButton(atVillageHub(s))) { settingsOpen = !settingsOpen; mosqueAsk = false; }   // man / woman
     drawToast(now);
     if (atVillageHub(s)) drawCompass();
     inventory::drawOverlay((float)now);
+    if (mosqueAsk && !atVillageHub(s)) mosqueAsk = false;
+    if (mosqueAsk) drawMosqueAsk();
+    if (settingsOpen) drawSettings();
 
     // clock + mode label (shows the real-time sync)
     const int   hh = (int)theme::localHour(), mm = (int)((theme::localHour() - hh) * 60.0f);

@@ -34,6 +34,7 @@ add_executable(EnchantedWorld
     src/fairlogic.cpp
     src/fair_models.cpp
     src/fair3d.cpp
+    src/mosque.cpp
 
 )
 

@@ -65,6 +65,7 @@ void blend(Params& a, const Params& b, float k)
 void readClock()
 {
     if (overrideHour >= 0.0f) { cachedHour = overrideHour; return; }
+    if (DEMO_HOUR >= 0.0f)    { cachedHour = DEMO_HOUR; return; }      // demo: fixed time of day (theme.h)
     const std::time_t t  = std::time(nullptr);
     const std::tm*    lt = std::localtime(&t);
     if (lt) cachedHour = lt->tm_hour + lt->tm_min / 60.0f + lt->tm_sec / 3600.0f;

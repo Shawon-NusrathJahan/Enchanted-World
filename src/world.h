@@ -6,7 +6,7 @@
 // COMPASS: north = up the screen (away from you), south = toward you, east = right, west = left.
 // The sun rises on the right (east) and sets on the left (west). From Bangladesh the qibla is
 // about 277 degrees (west, a little north), so the mosque's prayer wall (mihrab) faces left.
-// Layout: the left third = pond, waterfall, river, the garden cottage, school, library, windmill;
+// Layout: the left third = pond, waterfall, river, the garden cottage (north-east of the pond), school + library, windmill;
 // the centre = the village fair; the right = the rest of the village (mosque, market, clock tower ...). The village is seen
 // from an elevated aerial angle, so objects further away (higher y) are drawn smaller.
 
@@ -54,7 +54,7 @@ constexpr Place PLACES[] = {
     {PlaceKind::FireStation, "Fire Station",      0.90f,     -0.11f,    false},
     {PlaceKind::School,      "School",            -0.52f,    -0.69f,    false},
     {PlaceKind::Library,     "Library",           -0.40f,    -0.59f,    false},
-    {PlaceKind::Mosque,      "Mosque",            MOSQUE_X,  MOSQUE_Y,  false},
+    {PlaceKind::Mosque,      "Mosque",            MOSQUE_X,  MOSQUE_Y,  true},
     {PlaceKind::PostOffice,  "Post Office",       0.25f,     -0.135f,   false},
 };
 constexpr int PLACE_COUNT = (int)(sizeof(PLACES) / sizeof(PLACES[0]));

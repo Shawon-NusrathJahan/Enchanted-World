@@ -120,4 +120,23 @@ bool inventoryButton(int count, bool alone)
     return hov && mouse.pressed;
 }
 
+bool settingsButton(bool alone)
+{
+    const float cx = WORLD_W - (alone ? 0.27f : 0.43f), cy = 0.88f, r = 0.07f;
+    const bool  hov = hover(cx, cy, r);
+    buttonBase(cx, cy, r, hov);
+    // a gear: 8 teeth around a ring
+    glColor4f(0.92f, 0.92f, 0.96f, 1.0f);
+    for (int i = 0; i < 8; i++)
+    {
+        const float a = i * 0.7854f, c = std::cos(a), s = std::sin(a), px = -s, py = c;
+        quad(cx + c * 0.026f + px * 0.009f, cy + s * 0.026f + py * 0.009f, cx + c * 0.042f + px * 0.007f, cy + s * 0.042f + py * 0.007f,
+             cx + c * 0.042f - px * 0.007f, cy + s * 0.042f - py * 0.007f, cx + c * 0.026f - px * 0.009f, cy + s * 0.026f - py * 0.009f);
+    }
+    circle(cx, cy, 0.031f, 20);
+    glColor4f(0.30f, 0.32f, 0.45f, 1.0f); circle(cx, cy, 0.013f, 14);
+    if (hov) drawText(cx - r - 0.02f - textWidth("SETTINGS", 0.0075f), cy - 0.02f, 0.0075f, rgb(1, 1, 1), "SETTINGS");
+    return hov && mouse.pressed;
+}
+
 }   // namespace ui

@@ -54,7 +54,6 @@ float  walkPhase = 0;
 enum class View { First, Behind, Angled, Top };
 View  view = View::First;
 const char* viewName(View v) { return v == View::First ? "First person" : v == View::Behind ? "Behind me" : v == View::Angled ? "Angled" : "Top view"; }
-bool  playerWoman = false;               // which villager you are (chosen on the how-to-play card)
 bool  helpOpen = false, helpSeen = false;
 float crowd = 1.0f;                      // how many people are out at this hour (0..1)
 
@@ -694,7 +693,7 @@ void mirrorQuad(const Mirror& m)
 void drawHallContents(bool withMe)
 {
     drawMirrorHall(false);
-    if (withMe) drawVillager(pos, std::atan2(std::sin(yaw), -std::cos(yaw)), 0.0f, lookPlayer(playerWoman), hasBalloon);   // you
+    if (withMe) drawVillager(pos, std::atan2(std::sin(yaw), -std::cos(yaw)), 0.0f, lookPlayer(game::playerWoman()), hasBalloon);   // you
 }
 
 void drawMirrors()
@@ -793,9 +792,8 @@ void enter(double)
     ensureBuilt();
     mode = Mode::Enter; modeT = 0;
     pos = SPAWN; yaw = 0; pitch = -0.05f;
-    if (!helpSeen) helpOpen = true;                                           // the how-to-play card, first visit
     if (fair::firstVisitBonus()) toast("Welcome to the fair! Here are %d free tickets.", fair::WELCOME_TICKETS);
-    else toast("Welcome back! You have %d ticket%s.", fair::tickets(), fair::tickets() == 1 ? "" : "s");
+    else toast("Welcome to the fair! You have %d ticket%s.  (? = how to play)", fair::tickets(), fair::tickets() == 1 ? "" : "s");
 }
 
 void leave()
@@ -1005,7 +1003,7 @@ void draw(float)
         drawHelter(false);
         drawChairSwing(chairPhi, chairTheta, cs);
         for (int i = 0; i < (int)npcs.size(); i++) if (npcOut(i)) drawVillager(npcs[i].p, npcs[i].yaw, npcs[i].wait > 0 ? 0.0f : npcs[i].phase, npcs[i].look);
-        if (mode == Mode::Walk && view != View::First) drawVillager(pos, std::atan2(std::sin(yaw), -std::cos(yaw)), walkPhase, lookPlayer(playerWoman));
+        if (mode == Mode::Walk && view != View::First) drawVillager(pos, std::atan2(std::sin(yaw), -std::cos(yaw)), walkPhase, lookPlayer(game::playerWoman()));
         g3d::shadowsEnd();
     }
 
@@ -1027,7 +1025,7 @@ void draw(float)
             drawVillager(n.p, n.yaw, n.wait > 0 ? 0.0f : n.phase, n.look, n.balloon);
     }
     // you (when the camera is not inside your head)
-    if (mode == Mode::Walk && view != View::First) drawVillager(pos, std::atan2(std::sin(yaw), -std::cos(yaw)), walkPhase, lookPlayer(playerWoman), hasBalloon);
+    if (mode == Mode::Walk && view != View::First) drawVillager(pos, std::atan2(std::sin(yaw), -std::cos(yaw)), walkPhase, lookPlayer(game::playerWoman()), hasBalloon);
     // a big bouncing arrow over the ticket booth while you have few tickets
     if (fair::tickets() < 2)
     {
@@ -1149,30 +1147,67 @@ void drawOverlay()
     }
     if (mode == Mode::Booth)
     {
-        gfx::setColor(rgb(0, 0, 0, 0.45f)); gfx::rect(-gfx::WORLD_W, -1, gfx::WORLD_W, 1);
-        gfx::setColor(rgb(0.98f, 0.94f, 0.84f)); gfx::rect(-0.75f, -0.48f, 0.75f, 0.50f);
-        gfx::setColor(rgb(0.80f, 0.20f, 0.28f)); gfx::rect(-0.75f, 0.34f, 0.75f, 0.50f);
-        ui::drawText(0, 0.39f, 0.0085f, rgb(1, 1, 1), "TICKET BOOTH", true);
-        std::snprintf(b, sizeof(b), "Your Total score: %d points", game::score());
-        ui::drawText(0, 0.22f, 0.0060f, rgb(0.2f, 0.2f, 0.3f), b, true);
-        std::snprintf(b, sizeof(b), "10 points = 1 ticket.  You have %d ticket%s.", fair::tickets(), fair::tickets() == 1 ? "" : "s");
-        ui::drawText(0, 0.14f, 0.0060f, rgb(0.2f, 0.2f, 0.3f), b, true);
+        // the booth explains the whole ticket system, and sells tickets when your Total covers them
+        gfx::setColor(rgb(0, 0, 0, 0.55f)); gfx::rect(-gfx::WORLD_W, -1, gfx::WORLD_W, 1);
+        gfx::setColor(rgb(0.98f, 0.94f, 0.84f)); gfx::rect(-1.12f, -0.86f, 1.12f, 0.80f);
+        gfx::setColor(rgb(0.80f, 0.20f, 0.28f)); gfx::rect(-1.12f, 0.64f, 1.12f, 0.80f);
+        ui::drawText(0, 0.69f, 0.0085f, rgb(1, 1, 1), "TICKET BOOTH  -  HOW TICKETS WORK", true);
         const int can = fair::affordable();
-        if (button(-0.62f, -0.10f, -0.24f, 0.04f, "Buy 1", can >= 1, m)) { fair::buy(1); toast("1 ticket bought."); }
-        if (button(-0.19f, -0.10f, 0.19f, 0.04f, "Buy 5", can >= 5, m)) { fair::buy(5); toast("5 tickets bought."); }
-        if (button(0.24f, -0.10f, 0.62f, 0.04f, "Buy 10", can >= 10, m)) { fair::buy(10); toast("10 tickets bought."); }
-        if (can < 1) ui::drawText(0, -0.22f, 0.0050f, rgb(0.6f, 0.2f, 0.2f), "Not enough points - earn more in the other scenes.", true);
-        if (button(-0.20f, -0.42f, 0.20f, -0.30f, "Done", true, m)) { mode = Mode::Walk; modeT = 0; }
+        std::snprintf(b, sizeof(b), "You have %d ticket%s.   Your Total score: %d points  =  %d ticket%s.", fair::tickets(), fair::tickets() == 1 ? "" : "s",
+                      game::score(), can, can == 1 ? "" : "s");
+        ui::drawText(0, 0.53f, 0.0060f, rgb(0.55f, 0.12f, 0.20f), b, true);
+        // price ranges, read from the attraction table so the card is always right
+        int lo[5] = {99, 99, 99, 99, 99}, hi[5] = {0, 0, 0, 0, 0};
+        for (int i = 0; i < (int)Attr::COUNT; i++)
+        {
+            const fair::Info& in = fair::info((Attr)i); const int k = (int)in.kind;
+            lo[k] = std::min(lo[k], in.price); hi[k] = std::max(hi[k], in.price);
+        }
+        auto range = [&](fair::Kind k, char* out) { const int i = (int)k; if (lo[i] == hi[i]) std::snprintf(out, 16, "%d", lo[i]); else std::snprintf(out, 16, "%d-%d", lo[i], hi[i]); };
+        char rr[16], rs[16], rg[16], rf[16];
+        range(fair::Kind::Ride, rr); range(fair::Kind::Show, rs); range(fair::Kind::Game, rg); range(fair::Kind::Food, rf);
+        char l4[160];
+        std::snprintf(l4, sizeof(l4), "     Rides %s,  shows %s,  games %s,  food and balloons %s ticket(s).", rr, rs, rg, rf);
+        char l6[160];
+        std::snprintf(l6, sizeof(l6), "6.  A new game starts with %d points and %d tickets, so you can try everything.", game::START_POINTS, fair::START_TICKETS);
+        const char* lines[8] = {
+            "1.  Tickets are not lying around in the fair: you BUY them here with points.",
+            "2.  Earn points in the Garden, the Playground, the Railway Station and the Hospital.",
+            "     (MAP button or Esc = back to the village, then click one of those places.)",
+            "3.  Come back to this booth: every 10 points of your Total = 1 ticket.",
+            "4.  Spend tickets on rides, shows, games and food. Point at one to see its price:",
+            l4,
+            "5.  Games win prizes for your gift shelf (not points). Your score never goes below 0.",
+            l6};
+        for (int i = 0; i < 8; i++) ui::drawText(-1.04f, 0.41f - i * 0.075f, 0.0052f, rgb(0.20f, 0.18f, 0.28f), lines[i]);
+        if (button(-0.66f, -0.48f, -0.26f, -0.34f, "Buy 1", can >= 1, m)) { fair::buy(1); toast("1 ticket bought."); }
+        if (button(-0.20f, -0.48f, 0.20f, -0.34f, "Buy 5", can >= 5, m)) { fair::buy(5); toast("5 tickets bought."); }
+        if (button(0.26f, -0.48f, 0.66f, -0.34f, "Buy 10", can >= 10, m)) { fair::buy(10); toast("10 tickets bought."); }
+        if (can < 1)
+        {
+            std::snprintf(b, sizeof(b), "You need %d more point%s for a ticket. Go and earn some, then come back!",
+                          fair::POINTS_PER_TICKET - std::max(0, game::score()) % fair::POINTS_PER_TICKET,
+                          fair::POINTS_PER_TICKET - std::max(0, game::score()) % fair::POINTS_PER_TICKET == 1 ? "" : "s");
+            ui::drawText(0, -0.58f, 0.0054f, rgb(0.70f, 0.15f, 0.15f), b, true);
+        }
+        if (button(-0.22f, -0.80f, 0.22f, -0.66f, "Got it", true, m)) { mode = Mode::Walk; modeT = 0; }
     }
 
     // ---- no tickets: point the way to the booth (also when it is off screen) ----
     if (mode == Mode::Walk && fair::tickets() == 0 && !helpOpen)
     {
-        label(0.0f, -0.80f, 0.0056f, rgb(1.0f, 0.90f, 0.40f), "No tickets? Follow the yellow arrow to the TICKET BOOTH by the gate.", 0.85f);
+        const float dx = pos.x - (BOOTH.x - 1.2f), dz = pos.z - BOOTH.z;
+        const bool atBooth = dx * dx + dz * dz < 7.0f * 7.0f;                  // already standing at the booth
         float sx = 0, sy = 0;
-        g3d::begin(camera()); const bool vis = g3d::project(BOOTH + V3(-1.2f, 5.0f, 0), sx, sy) && std::fabs(sx) < gfx::WORLD_W - 0.1f && std::fabs(sy) < 0.9f;
+        g3d::begin(camera());
+        auto onScreen = [&](const V3& w) { return g3d::project(w, sx, sy) && std::fabs(sx) < gfx::WORLD_W - 0.1f && std::fabs(sy) < 0.9f; };
+        const bool vis = onScreen(BOOTH + V3(-1.2f, 5.0f, 0)) || onScreen(BOOTH + V3(-1.2f, 1.5f, 0)) || onScreen(BOOTH + V3(-1.2f, 0.3f, 0));
         const V3 inCam = g3d::view().point(BOOTH); g3d::end();
-        if (!vis)
+        if (atBooth)
+            label(0.0f, -0.80f, 0.0056f, rgb(1.0f, 0.90f, 0.40f), "You are at the TICKET BOOTH. Click its window to see how tickets work.", 0.85f);
+        else
+            label(0.0f, -0.80f, 0.0056f, rgb(1.0f, 0.90f, 0.40f), "No tickets? Follow the yellow arrow to the TICKET BOOTH by the gate.", 0.85f);
+        if (!vis && !atBooth)
         {
             const bool right = inCam.x > 0;
             const float ex = right ? gfx::WORLD_W - 0.16f : -gfx::WORLD_W + 0.16f, ey = 0.0f;
@@ -1200,26 +1235,26 @@ void drawOverlay()
     if (helpOpen)
     {
         gfx::setColor(rgb(0, 0, 0, 0.5f)); gfx::rect(-gfx::WORLD_W, -1, gfx::WORLD_W, 1);
-        gfx::setColor(rgb(0.98f, 0.94f, 0.84f)); gfx::rect(-1.05f, -0.78f, 1.05f, 0.72f);
+        gfx::setColor(rgb(0.98f, 0.94f, 0.84f)); gfx::rect(-1.05f, -0.40f, 1.05f, 0.72f);
         gfx::setColor(rgb(0.62f, 0.36f, 0.86f)); gfx::rect(-1.05f, 0.58f, 1.05f, 0.72f);
         ui::drawText(0, 0.62f, 0.0085f, rgb(1, 1, 1), "HOW TO ENJOY THE FAIR", true);
-        const char* lines[6] = {
+        char tl[120];
+        std::snprintf(tl, sizeof(tl), "     10 points of your score = 1 ticket. A new game starts with %d tickets!", fair::START_TICKETS);
+        const char* lines[7] = {
             "1.  Walk: W A S D or the arrow keys (Left / Right arrows turn). Shift = run.",
             "2.  Look around: drag on an empty spot with the touchpad or mouse.",
-            "3.  Tickets: go to the TICKET BOOTH next to the gate (yellow arrow).",
-            "     10 points of your score = 1 ticket. You start with 3 free tickets!",
+            "3.  Tickets: the TICKET BOOTH next to the gate explains them (yellow arrow).",
+            tl,
             "4.  Rides, games, food: point at them and tap. Each one shows its price.",
-            "5.  V or the VIEW button changes the camera. Esc goes back to the village."};
-        for (int i = 0; i < 6; i++) ui::drawText(-0.95f, 0.45f - i * 0.085f, 0.0056f, rgb(0.20f, 0.18f, 0.28f), lines[i]);
-        ui::drawText(0, -0.18f, 0.0062f, rgb(0.20f, 0.18f, 0.28f), "Who are you at the fair?", true);
-        if (button(-0.62f, -0.40f, -0.06f, -0.26f, playerWoman ? "A man" : "> A man <", true, m)) playerWoman = false;
-        if (button(0.06f, -0.40f, 0.62f, -0.26f, playerWoman ? "> A woman <" : "A woman", true, m)) playerWoman = true;
-        if (button(-0.30f, -0.68f, 0.30f, -0.52f, "Let's go!", true, m)) { helpOpen = false; helpSeen = true; }
+            "5.  V or the VIEW button changes the camera. Esc goes back to the village.",
+            "6.  Man or woman? Change it any time with the SETTINGS (gear) button, top right."};
+        for (int i = 0; i < 7; i++) ui::drawText(-0.95f, 0.45f - i * 0.085f, 0.0056f, rgb(0.20f, 0.18f, 0.28f), lines[i]);
+        if (button(-0.30f, -0.32f, 0.30f, -0.18f, "Got it!", true, m)) { helpOpen = false; helpSeen = true; }
     }
 
     // help line + messages
     const float age = simT - toastT;
-    if (age >= 0 && age < 4.0f && !helpOpen)
+    if (age >= 0 && age < 4.0f && !helpOpen && mode != Mode::Booth)
     {
         const float a = std::min(1.0f, age / 0.2f) * std::min(1.0f, (4.0f - age) / 0.6f);
         label(0.0f, 0.70f, 0.0062f, rgb(1.0f, 0.95f, 0.70f, a), toastText, 0.8f * a);
@@ -1278,7 +1313,8 @@ bool testSetup(const char* spec)
         else if (tok == "help") helpOpen = true;
         else if (tok == "notickets") { while (fair::tickets() > 0) fair::pay(Attr::DuckPond); }
         else if (tok == "nohelp") { helpOpen = false; helpSeen = true; }
-        else if (tok == "woman") playerWoman = true;
+        else if (tok == "woman") game::setPlayerWoman(true);
+        else if (tok == "man") game::setPlayerWoman(false);
         else if (std::sscanf(tok.c_str(), "view:%f", &a) == 1) view = (View)((int)a % 4);
         else if (tok == "lineup") { lineup = true; mode = Mode::Walk; pos = V3(0, 0, 41.0f); yaw = 0.0f; pitch = -0.10f; }
         else if (tok == "mirrors") { mirrorPass = 60; mode = Mode::Walk; pos = MIRRORS + V3(-2.0f, 0, 2.5f); yaw = 0.5f; }

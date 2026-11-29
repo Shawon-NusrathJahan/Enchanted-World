@@ -32,6 +32,7 @@ bool hover(float cx, float cy, float r);            // cursor inside a circle?
 bool backButton();                                  // top-left arrow, true when clicked
 bool mapButton();                                   // top-right map icon, true when clicked
 bool inventoryButton(int count, bool alone);        // gift box next to the map (alone = the map is hidden)
+bool settingsButton(bool alone);                    // gear, left of the gift box
 
 }   // namespace ui
 

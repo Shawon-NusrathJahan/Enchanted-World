@@ -34,10 +34,12 @@ const Info& info(Attr a);
 
 constexpr int POINTS_PER_TICKET = 10;
 constexpr int WELCOME_TICKETS   = 3;
+constexpr int START_TICKETS     = 50;      // every new game starts with this many tickets (main.cpp)
 
 // ---- tickets ----
 void reset();                               // new session (tests)
 bool firstVisitBonus();                     // gives the welcome tickets once; true if given now
+void startWith(int n);                      // new game: n tickets in hand (no extra welcome gift)
 int  tickets();
 int  affordable();                          // how many tickets your Total score can buy right now
 bool buy(int n);                            // spends n * 10 points of the Total; false if not enough

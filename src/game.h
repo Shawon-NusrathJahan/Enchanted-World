@@ -33,7 +33,13 @@ struct Injury
     char what[32] = "";
 };
 
-void init();                                                     // once, when the program starts
+void init();                                                     // once, when the program starts (score 0)
+constexpr int START_POINTS = 100;                                // every new game starts with this much in the bank
+void giveStartingBank();                                         // sets the Total to START_POINTS (called by main)
+
+// the player's character (Settings button, top right): a woman by default
+bool playerWoman();
+void setPlayerWoman(bool woman);
 void update(double dt);                                          // every frame (animations only)
 
 int  score();                                                    // TOTAL score: all scenes together, kept everywhere

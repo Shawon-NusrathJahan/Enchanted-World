@@ -857,7 +857,7 @@ void updateFountain(float dt)
 // ---------------------------------------------------------------------------
 namespace
 {
-g3d::Mesh mTorso, mRobeAnkle, mRobeKnee, mSkirt, mDrape, mLimb;
+g3d::Mesh mTorso, mRobeAnkle, mRobeKnee, mSkirt, mDrape, mLimb, mGown, mBackDrape;
 bool charBuilt = false;
 
 void buildCharacterMeshes()
@@ -872,7 +872,12 @@ void buildCharacterMeshes()
     mSkirt     = g3d::meshLathe({P(0.22f, 0.10f), P(0.19f, 0.50f), P(0.155f, 0.85f), P(0.14f, 0.95f)}, 18, true, true);
     mDrape     = g3d::meshLathe({P(0.21f, 1.36f), P(0.17f, 1.46f), P(0.12f, 1.55f)}, 18, false, false);   // scarf over the shoulders
     mLimb      = g3d::meshLathe({P(0.0f, -0.5f), P(0.05f, -0.48f), P(0.055f, -0.25f), P(0.05f, -0.02f), P(0.0f, 0.0f)}, 10, false, false);   // a capsule, 0.5 long, hanging down
-    for (g3d::Mesh* m : {&mTorso, &mRobeAnkle, &mRobeKnee, &mSkirt, &mDrape, &mLimb}) m->compile();
+    // the player's gown: a floor-length A-line skirt flaring gently to a hem that rests ON the ground
+    // (so she stands, never floats), a fitted waist and bodice
+    mGown      = g3d::meshLathe({P(0.345f, 0.0f), P(0.340f, 0.03f), P(0.315f, 0.20f), P(0.275f, 0.45f), P(0.228f, 0.68f), P(0.192f, 0.86f),
+                                 P(0.152f, 1.01f), P(0.160f, 1.12f), P(0.180f, 1.27f), P(0.165f, 1.40f), P(0.07f, 1.47f)}, 28, true, true);
+    mBackDrape = g3d::meshLathe({P(0.215f, 1.10f), P(0.225f, 1.30f), P(0.20f, 1.42f), P(0.15f, 1.52f), P(0.11f, 1.58f)}, 24, false, false);   // the hijab falling over the shoulders and back
+    for (g3d::Mesh* m : {&mTorso, &mRobeAnkle, &mRobeKnee, &mSkirt, &mDrape, &mLimb, &mGown, &mBackDrape}) m->compile();
 }
 
 void limb(float len, float r)                  // capsule hanging down from the current origin
@@ -885,7 +890,7 @@ void ellipsoid(const V3& c, float rx, float ry, float rz)
 }
 }   // namespace
 
-Look lookFor(int seed)
+Look lookForOutfit(Outfit o, int seed)
 {
     const uint32_t s = (uint32_t)seed * 2654435761u + 17u;
     auto pick = [&](int salt, int n) { return (int)(cg::hashU(s + (uint32_t)salt * 7919u) * n) % n; };
@@ -894,13 +899,24 @@ Look lookFor(int seed)
     const Color bright[10] = {rgb(0.85f, 0.25f, 0.35f), rgb(0.25f, 0.55f, 0.85f), rgb(0.95f, 0.70f, 0.20f), rgb(0.30f, 0.65f, 0.45f), rgb(0.60f, 0.35f, 0.75f),
                               rgb(0.95f, 0.50f, 0.25f), rgb(0.20f, 0.60f, 0.65f), rgb(0.90f, 0.45f, 0.65f), rgb(0.45f, 0.30f, 0.60f), rgb(0.75f, 0.20f, 0.25f)};
     const Color soft[6] = {rgb(0.96f, 0.95f, 0.92f), rgb(0.85f, 0.90f, 0.95f), rgb(0.92f, 0.88f, 0.78f), rgb(0.80f, 0.86f, 0.80f), rgb(0.90f, 0.85f, 0.90f), rgb(0.75f, 0.80f, 0.90f)};
+    // Bangladesh: saris in strong colours with a contrasting border; lungis in checks
+    const Color sari[8] = {rgb(0.80f, 0.10f, 0.18f), rgb(0.05f, 0.50f, 0.30f), rgb(0.95f, 0.45f, 0.10f), rgb(0.80f, 0.15f, 0.55f),
+                           rgb(0.15f, 0.30f, 0.70f), rgb(0.95f, 0.75f, 0.10f), rgb(0.55f, 0.10f, 0.30f), rgb(0.00f, 0.45f, 0.45f)};
+    const Color sariBorder[4] = {rgb(0.98f, 0.80f, 0.25f), rgb(0.05f, 0.45f, 0.25f), rgb(0.85f, 0.10f, 0.15f), rgb(0.98f, 0.95f, 0.85f)};
+    const Color lungi[5] = {rgb(0.15f, 0.30f, 0.65f), rgb(0.10f, 0.45f, 0.30f), rgb(0.55f, 0.12f, 0.18f), rgb(0.30f, 0.30f, 0.35f), rgb(0.40f, 0.25f, 0.55f)};
+    // Pakistan: matching shalwar kameez in muted tones + a dark waistcoat; women's kameez in deep colours
+    const Color kameezMan[5] = {rgb(0.90f, 0.86f, 0.75f), rgb(0.97f, 0.97f, 0.95f), rgb(0.55f, 0.58f, 0.45f), rgb(0.62f, 0.65f, 0.70f), rgb(0.72f, 0.80f, 0.88f)};
+    const Color vest[4] = {rgb(0.12f, 0.12f, 0.14f), rgb(0.30f, 0.20f, 0.14f), rgb(0.15f, 0.18f, 0.30f), rgb(0.28f, 0.28f, 0.30f)};
+    const Color kameezW[6] = {rgb(0.05f, 0.45f, 0.35f), rgb(0.55f, 0.10f, 0.20f), rgb(0.85f, 0.65f, 0.15f), rgb(0.10f, 0.45f, 0.55f), rgb(0.85f, 0.35f, 0.55f), rgb(0.35f, 0.20f, 0.50f)};
+    const Color dupatta[5] = {rgb(0.98f, 0.85f, 0.30f), rgb(0.95f, 0.55f, 0.65f), rgb(0.98f, 0.96f, 0.90f), rgb(0.40f, 0.75f, 0.70f), rgb(0.95f, 0.55f, 0.20f)};
     Look lk;
-    lk.outfit = (Outfit)pick(1, (int)Outfit::COUNT);
+    lk.outfit = o;
     lk.skin = skins[pick(2, 6)];
     lk.hair = hairs[pick(3, 4)];
     lk.main = bright[pick(4, 10)];
     lk.second = soft[pick(5, 6)];
     lk.scarf = bright[pick(6, 10)];
+    lk.trim = gfx::shade(lk.second, 0.6f);
     lk.beard = pick(7, 3) != 0;
     lk.veil = pick(8, 4) == 0;
     lk.cap = pick(9, 2) == 0;
@@ -910,23 +926,75 @@ Look lookFor(int seed)
     case Outfit::Thobe:      lk.main = rgb(0.97f, 0.97f, 0.95f); lk.scarf = pick(10, 2) ? rgb(0.97f, 0.97f, 0.97f) : rgb(0.85f, 0.25f, 0.25f); break;
     case Outfit::Dishdasha:  lk.main = pick(10, 3) ? rgb(0.97f, 0.97f, 0.95f) : soft[pick(11, 6)]; break;
     case Outfit::Abaya:      lk.main = rgb(0.10f, 0.10f, 0.12f); lk.scarf = pick(10, 2) ? rgb(0.10f, 0.10f, 0.12f) : bright[pick(12, 10)]; break;
-    case Outfit::PanjabiLungi: lk.main = soft[pick(11, 6)]; lk.second = bright[pick(12, 10)]; break;
-    case Outfit::KidBoy: case Outfit::KidGirl: lk.h = 1.05f + 0.25f * cg::hashU(s + 7u); lk.beard = false; break;
+    case Outfit::PanjabiLungi:                                                   // Bangladeshi man
+        lk.main = soft[pick(11, 6)]; lk.second = lungi[pick(12, 5)];
+        lk.trim = pick(13, 2) ? rgb(0.95f, 0.92f, 0.85f) : rgb(0.85f, 0.15f, 0.15f);   // the lungi's check lines
+        lk.gamchha = pick(14, 3) != 0; lk.flag = pick(15, 5) == 0;
+        break;
+    case Outfit::Sari:                                                           // Bangladeshi woman
+        lk.main = sari[pick(11, 8)]; lk.trim = sariBorder[pick(12, 4)];
+        if (lk.trim.g > 0.4f && lk.main.g > 0.4f && lk.trim.r < 0.2f) lk.trim = sariBorder[0];   // keep the border visible
+        lk.second = gfx::shade(lk.main, 0.75f);                                     // the blouse
+        lk.scarf = lk.main;                                                    // the anchal (end of the sari) covers the head
+        lk.flag = pick(15, 6) == 0;
+        break;
+    case Outfit::SalwarMan:                                                      // Pakistani man
+        lk.main = kameezMan[pick(11, 5)]; lk.second = lk.main; lk.trim = vest[pick(12, 4)];
+        lk.hat = pick(13, 2); lk.scarf = bright[pick(14, 10)];                 // the Sindhi cap's colours
+        lk.beard = pick(7, 4) != 0;
+        break;
+    case Outfit::SalwarWoman:                                                    // Pakistani woman
+        lk.main = kameezW[pick(11, 6)]; lk.scarf = dupatta[pick(12, 5)];
+        lk.second = pick(13, 2) ? rgb(0.97f, 0.95f, 0.90f) : gfx::shade(lk.main, 0.85f);
+        lk.trim = rgb(0.95f, 0.78f, 0.30f);                                    // gold embroidery
+        break;
+    case Outfit::PalestinianMan:                                                 // Palestinian man: keffiyeh
+        lk.hat = pick(13, 2);
+        lk.main = lk.hat == 0 ? rgb(0.88f, 0.86f, 0.80f) : (pick(14, 2) ? rgb(0.25f, 0.30f, 0.35f) : rgb(0.45f, 0.35f, 0.25f));   // long robe, or a jacket
+        lk.second = lk.hat == 0 ? (pick(14, 2) ? rgb(0.30f, 0.22f, 0.15f) : rgb(0.18f, 0.20f, 0.28f)) : rgb(0.22f, 0.24f, 0.30f);   // jacket over the robe / trousers
+        lk.scarf = rgb(0.97f, 0.97f, 0.95f); lk.trim = rgb(0.08f, 0.08f, 0.08f);   // the black-and-white keffiyeh
+        break;
+    case Outfit::PalestinianWoman:                                               // Palestinian woman: embroidered thobe
+        lk.main = pick(13, 3) ? rgb(0.10f, 0.10f, 0.12f) : rgb(0.20f, 0.18f, 0.35f);   // black (or indigo) dress
+        lk.trim = pick(14, 3) ? rgb(0.80f, 0.08f, 0.12f) : rgb(0.65f, 0.10f, 0.35f);   // red tatreez cross-stitch
+        lk.scarf = pick(15, 2) ? rgb(0.97f, 0.96f, 0.92f) : rgb(0.12f, 0.12f, 0.14f);  // white or black scarf
+        lk.second = rgb(0.95f, 0.70f, 0.20f);                                  // gold / orange accent stitches
+        break;
+
+    case Outfit::KidBoy: case Outfit::KidGirl:
+        lk.h = 1.05f + 0.25f * cg::hashU(s + 7u); lk.beard = false;
+        lk.flag = pick(15, 2) == 0;                                            // children love waving the flag at the fair
+        break;
+    
     default: break;
     }
     if (!isMan(lk)) lk.beard = false;
     return lk;
 }
 
+Look lookFor(int seed)
+{
+    // who comes to the fair (out of 100): mostly Bangladeshi villagers, then Pakistani families,
+    // Arab, Omani and Western Muslims, and plenty of children
+    static const Outfit OUT[] = {Outfit::PanjabiLungi, Outfit::Sari, Outfit::SalwarMan, Outfit::SalwarWoman, Outfit::Thobe, Outfit::Abaya,
+                                 Outfit::Dishdasha, Outfit::WesternMan, Outfit::WesternWoman, Outfit::PalestinianMan, Outfit::PalestinianWoman,
+                                 Outfit::KidBoy, Outfit::KidGirl};
+    static const int SHARE[] = {20, 18, 10, 10, 7, 7, 3, 2, 2, 7, 7, 4, 3};
+    const int r = (int)(cg::hashU((uint32_t)seed * 2654435761u + 17u + 7919u) * 100.0f) % 100;
+    int acc = 0, k = 0;
+        for (; k < 12; k++) { acc += SHARE[k]; if (r < acc) break; }
+    return lookForOutfit(OUT[k], seed);
+}
+
 Look lookPlayer(bool woman)
 {
     Look lk;
-    lk.outfit = woman ? Outfit::SalwarWoman : Outfit::PanjabiLungi;
+    lk.outfit = woman ? Outfit::Gown : Outfit::PanjabiLungi;
     lk.skin = rgb(0.80f, 0.60f, 0.44f);
     lk.hair = rgb(0.10f, 0.08f, 0.07f);
-    lk.main = woman ? rgb(0.25f, 0.55f, 0.85f) : rgb(0.96f, 0.95f, 0.92f);
-    lk.second = woman ? rgb(0.92f, 0.88f, 0.78f) : rgb(0.25f, 0.45f, 0.75f);
-    lk.scarf = woman ? rgb(0.95f, 0.70f, 0.20f) : rgb(0.97f, 0.97f, 0.97f);
+    lk.main = woman ? rgb(0.97f, 0.56f, 0.71f) : rgb(0.96f, 0.95f, 0.92f);     // rose-pink gown
+    lk.second = woman ? rgb(0.99f, 0.82f, 0.88f) : rgb(0.25f, 0.45f, 0.75f);   // blush trim and lace
+    lk.scarf = woman ? rgb(0.96f, 0.66f, 0.77f) : rgb(0.97f, 0.97f, 0.97f);    // matching pink hijab
     lk.beard = !woman; lk.veil = false; lk.cap = true;
     lk.h = woman ? 1.62f : 1.74f;
     return lk;
@@ -936,7 +1004,7 @@ bool isMan(const Look& lk)
 {
     switch (lk.outfit)
     {
-    case Outfit::PanjabiLungi: case Outfit::Thobe: case Outfit::Dishdasha: case Outfit::SalwarMan: case Outfit::WesternMan: case Outfit::KidBoy: return true;
+        case Outfit::PanjabiLungi: case Outfit::Thobe: case Outfit::Dishdasha: case Outfit::SalwarMan: case Outfit::WesternMan: case Outfit::PalestinianMan: case Outfit::KidBoy: return true;
     default: return false;
     }
 }
@@ -966,8 +1034,14 @@ void drawVillager(const V3& p, float yaw, float walk, const Look& lk, bool ballo
     case Outfit::WesternWoman: body = &mRobeKnee; legs = rgb(0.22f, 0.30f, 0.50f); shoes = rgb(0.92f, 0.92f, 0.92f); break;
     case Outfit::KidBoy: legs = rgb(0.25f, 0.30f, 0.45f); break;
     case Outfit::KidGirl: body = &mRobeKnee; legs = rgb(0.95f, 0.90f, 0.90f); break;
+    
+    case Outfit::PalestinianMan: body = lk.hat == 0 ? &mRobeAnkle : &mTorso; legs = lk.hat == 0 ? top : lk.second; break;
+    case Outfit::PalestinianWoman: body = &mRobeAnkle; legs = top; break;
+    case Outfit::Gown: body = &mGown; legs = top; shoes = top; break;          // legs + feet hidden under the gown
     default: break;
     }
+    const bool gown = o == Outfit::Gown;
+    const Color deep = Color{top.r * 0.78f, top.g * 0.45f, top.b * 0.60f, 1};   // the satin sash: a deeper rose
 
     glPushMatrix();
     glTranslatef(p.x, p.y, p.z);
@@ -980,7 +1054,7 @@ void drawVillager(const V3& p, float yaw, float walk, const Look& lk, bool ballo
     {
         glPushMatrix();
         glTranslatef(s * 0.09f, 0.88f, 0);
-        if (seated) glRotatef(-85, 1, 0, 0); else glRotatef(s * sw * 57.2958f, 1, 0, 0);
+        if (seated) glRotatef(-85, 1, 0, 0); else glRotatef(s * sw * (gown ? 0.55f : 1.0f) * 57.2958f, 1, 0, 0);   // shorter steps inside a gown
         g3d::color(legs); limb(0.80f, 0.075f);
         g3d::color(shoes); ellipsoid(V3(0, -0.82f, 0.05f), 0.06f, 0.045f, 0.11f);
         glPopMatrix();
@@ -990,19 +1064,99 @@ void drawVillager(const V3& p, float yaw, float walk, const Look& lk, bool ballo
     {
         g3d::color(o == Outfit::Sari ? lk.main : lk.second);
         glPushMatrix(); glScalef(1.0f, 1.0f, 0.82f); mSkirt.draw(); glPopMatrix();
-        g3d::color(o == Outfit::Sari ? lk.scarf : Color{lk.second.r * 0.7f, lk.second.g * 0.7f, lk.second.b * 0.7f, 1});
-        glPushMatrix(); glTranslatef(0, 0.12f, 0); glScalef(1.03f, 0.06f, 0.85f); mSkirt.draw(); glPopMatrix();   // border band
+        if (o == Outfit::Sari)
+        {
+            // Bangladeshi sari: a wide contrasting border at the hem, a thin second line, and the front pleats
+            g3d::color(lk.trim);
+            glPushMatrix(); glTranslatef(0, 0.10f, 0); glScalef(1.03f, 0.16f, 0.85f); mSkirt.draw(); glPopMatrix();
+            glPushMatrix(); glTranslatef(0, 0.30f, 0); glScalef(1.0f, 1.0f, 0.82f); g3d::torus(V3(0, 0, 0), 0.205f, 0.010f); glPopMatrix();
+            g3d::color(gfx::shade(lk.main, 0.82f));
+            for (int i = -1; i <= 1; i++) g3d::box(V3(i * 0.035f, 0.50f, 0.165f + 0.01f * (1 - i * i)), V3(0.012f, 0.62f, 0.012f));
+        }
+        else
+        {
+            g3d::color(Color{lk.second.r * 0.7f, lk.second.g * 0.7f, lk.second.b * 0.7f, 1});
+            glPushMatrix(); glTranslatef(0, 0.12f, 0); glScalef(1.03f, 0.06f, 0.85f); mSkirt.draw(); glPopMatrix();   // border band
+            if (o == Outfit::PanjabiLungi)
+            {
+                // the lungi's check (plaid): rings around it and stripes down it in a contrasting colour
+                g3d::color(lk.trim);
+                for (float yy : {0.22f, 0.34f, 0.46f})
+                {
+                    const float r = 0.22f - (yy - 0.10f) * 0.075f;
+                    glPushMatrix(); glTranslatef(0, yy, 0); glScalef(1.0f, 1.0f, 0.82f); g3d::torus(V3(0, 0, 0), r + 0.002f, 0.008f); glPopMatrix();
+                }
+                for (int i = 0; i < 10; i++)
+                {
+                    const float a = i * 0.6283f, r = 0.207f;
+                    glPushMatrix(); glTranslatef(std::sin(a) * r, 0.33f, std::cos(a) * r * 0.82f); glRotatef(a * 57.2958f, 0, 1, 0); glRotatef(-4.0f, 1, 0, 0);
+                    g3d::box(V3(0, 0, 0), V3(0.014f, 0.44f, 0.008f));
+                    glPopMatrix();
+                }
+            }
+        }
     }
     g3d::color(top);
     glPushMatrix();
     if (seated) { glScalef(1.0f, 1.0f, 0.78f); mTorso.draw(); }
+    else if (gown)
+    {
+        // the skirt sways a little from side to side and swings with the steps; the hem stays on the ground
+        glPushMatrix(); glRotatef(1.6f * std::sin(walk), 0, 0, 1); glScalef(1.0f + 0.02f * std::sin(walk * 2.0f), 1.0f, 0.86f - 0.02f * std::sin(walk * 2.0f)); body->draw(); glPopMatrix();
+    }
     else { glScalef(1.0f, 1.0f, 0.78f); body->draw(); }
     glPopMatrix();
+    if (gown && !seated)
+    {
+        // the knees push the fabric forward as she walks (the legs are inside)
+        for (int s = -1; s <= 1; s += 2)
+        {
+            const float a = s * sw * 0.55f;
+            g3d::color(top);
+            ellipsoid(V3(s * 0.085f, 0.62f, 0.04f + 0.30f * std::sin(a)), 0.13f, 0.20f, 0.13f);
+        }
+        // lace hem: two blush bands on the skirt just above the floor (the hem itself rests on the ground)
+        g3d::color(lk.second);
+        glPushMatrix(); glTranslatef(0, 0.045f, 0); glScalef(1.0f, 1.0f, 0.86f); g3d::torus(V3(0, 0, 0), 0.336f, 0.016f); glPopMatrix();
+        glPushMatrix(); glTranslatef(0, 0.13f, 0);  glScalef(1.0f, 1.0f, 0.86f); g3d::torus(V3(0, 0, 0), 0.322f, 0.009f); glPopMatrix();
+        // the satin sash at the waist, tied in a bow at the back with two long ribbon tails
+        g3d::color(deep);
+        glPushMatrix(); glTranslatef(0, 1.02f, 0); glScalef(1.0f, 1.0f, 0.86f); g3d::torus(V3(0, 0, 0), 0.155f, 0.028f); glPopMatrix();
+        for (int s = -1; s <= 1; s += 2)
+        {
+            glPushMatrix(); glTranslatef(s * 0.075f, 1.04f, -0.15f); glRotatef(s * 22.0f, 0, 0, 1);
+            ellipsoid(V3(0, 0, 0), 0.095f, 0.055f, 0.032f);                                          // bow loops
+            glPopMatrix();
+            glPushMatrix(); glTranslatef(s * 0.03f, 0.98f, -0.150f - 0.01f * s); glRotatef(s * 7.0f + 4.0f * std::sin(walk + s), 0, 0, 1); glRotatef(-12.0f, 1, 0, 0);
+            g3d::box(V3(0, -0.27f, 0), V3(0.06f, 0.54f, 0.012f));                                    // ribbon tails
+            g3d::box(V3(s * 0.012f, -0.55f, 0), V3(0.065f, 0.035f, 0.012f));
+            glPopMatrix();
+        }
+        ellipsoid(V3(0, 1.04f, -0.155f), 0.04f, 0.04f, 0.03f);                                // the knot
+        // pearl buttons down the back of the bodice
+        g3d::color(rgb(0.99f, 0.96f, 0.94f));
+        for (int i = 0; i < 6; i++) g3d::sphere(V3(0, 1.10f + i * 0.045f, -0.146f + 0.004f * i), 0.012f);
+        // soft pleats down the back of the skirt
+        g3d::color(Color{top.r * 0.90f, top.g * 0.82f, top.b * 0.86f, 1});
+        for (int i = -2; i <= 2; i++)
+        {
+            const float ang = i * 0.30f, rT = 0.198f, rB = 0.345f, yT = 0.86f, yB = 0.07f;
+            const V3 a(std::sin(ang) * rT, yT, -std::cos(ang) * rT * 0.86f), c(std::sin(ang) * rB, yB, -std::cos(ang) * rB * 0.86f);
+            glPushMatrix(); glTranslatef((a.x + c.x) * 0.5f, (a.y + c.y) * 0.5f, (a.z + c.z) * 0.5f - 0.004f);
+            glRotatef(std::atan2(c.x - a.x, a.y - c.y) * 57.2958f, 0, 0, 1);
+            glRotatef(-std::atan2(a.z - c.z, a.y - c.y) * 57.2958f, 1, 0, 0);
+            g3d::box(V3(0, 0, 0), V3(0.012f, std::sqrt((a.x - c.x) * (a.x - c.x) + (a.y - c.y) * (a.y - c.y) + (a.z - c.z) * (a.z - c.z)), 0.010f));
+            glPopMatrix();
+        }
+    }
     if (o == Outfit::Sari)                                                  // the pallu: a band over the left shoulder
     {
         g3d::color(lk.scarf);
         glPushMatrix(); glTranslatef(0.02f, 1.18f, 0.0f); glRotatef(-28, 0, 0, 1); glScalef(1.0f, 1.0f, 1.0f);
         g3d::box(V3(0, 0, 0.12f), V3(0.13f, 0.62f, 0.04f)); g3d::box(V3(0, 0, -0.12f), V3(0.13f, 0.62f, 0.04f));
+        g3d::color(lk.trim);                                                 // the pallu's border along both edges and its end
+        for (int e = -1; e <= 1; e += 2) for (int f = -1; f <= 1; f += 2) g3d::box(V3(e * 0.062f, 0, f * 0.143f), V3(0.022f, 0.62f, 0.01f));
+        g3d::box(V3(0, -0.30f, -0.143f), V3(0.13f, 0.06f, 0.01f));
         glPopMatrix();
     }
     if (o == Outfit::WesternMan)                                            // open jacket edges
@@ -1011,6 +1165,91 @@ void drawVillager(const V3& p, float yaw, float walk, const Look& lk, bool ballo
         for (int s = -1; s <= 1; s += 2) g3d::box(V3(s * 0.10f, 1.13f, 0.13f), V3(0.08f, 0.52f, 0.03f));
     }
     if (o == Outfit::Dishdasha) { g3d::color(lk.second); ellipsoid(V3(0, 1.22f, 0.14f), 0.025f, 0.06f, 0.025f); }   // the tassel (furakha)
+    if (o == Outfit::PanjabiLungi && lk.gamchha && !seated)
+    {
+        // gamchha: the red-and-white checked cotton towel over the left shoulder, hanging front and back
+        const Color red = rgb(0.85f, 0.12f, 0.14f), white = rgb(0.97f, 0.95f, 0.90f);
+        g3d::color(red);
+        g3d::box(V3(-0.13f, 1.43f, 0.0f), V3(0.10f, 0.04f, 0.32f));
+        g3d::box(V3(-0.13f, 1.17f, 0.150f), V3(0.10f, 0.50f, 0.02f));
+        g3d::box(V3(-0.13f, 1.17f, -0.150f), V3(0.10f, 0.50f, 0.02f));
+        g3d::color(white);
+        for (float yy : {0.98f, 1.06f, 1.14f, 1.22f, 1.30f})
+            for (int f = -1; f <= 1; f += 2) g3d::box(V3(-0.13f, yy, f * 0.162f), V3(0.104f, 0.018f, 0.006f));
+        for (int f = -1; f <= 1; f += 2) g3d::box(V3(-0.13f, 1.17f, f * 0.162f), V3(0.016f, 0.50f, 0.006f));
+    }
+    if (o == Outfit::SalwarMan && !seated)
+    {
+        // Pakistani waistcoat over the kameez: a dark sleeveless vest, open at the front
+        g3d::color(lk.trim);
+        glPushMatrix(); glTranslatef(0, 0.06f, 0); glScalef(1.06f, 0.92f, 0.86f); mTorso.draw(); glPopMatrix();
+        g3d::color(top); g3d::box(V3(0, 1.20f, 0.152f), V3(0.07f, 0.40f, 0.02f));
+        g3d::color(rgb(0.85f, 0.75f, 0.45f));
+        for (int i = 0; i < 4; i++) g3d::sphere(V3(0.045f, 1.06f + i * 0.08f, 0.155f), 0.010f);
+    }
+        if (o == Outfit::PalestinianWoman && !seated)
+    {
+        // tatreez: the red cross-stitch of the Palestinian thobe - a square chest panel (qabbeh),
+        // panels down both sides and the back, and a band at the hem
+        g3d::color(lk.trim);
+        g3d::box(V3(0, 1.24f, 0.140f), V3(0.20f, 0.20f, 0.02f));
+        g3d::color(lk.second);
+        for (int i = 0; i < 3; i++) for (int j = 0; j < 3; j++)                // little diamonds in the chest panel
+        {
+            glPushMatrix(); glTranslatef(-0.06f + i * 0.06f, 1.18f + j * 0.06f, 0.152f); glRotatef(45, 0, 0, 1);
+            g3d::box(V3(0, 0, 0), V3(0.022f, 0.022f, 0.006f)); glPopMatrix();
+        }
+        g3d::color(lk.trim);
+        for (int i = 0; i < 4; i++)                                             // side and back panels on the skirt
+        {
+            const float A[4] = {1.5708f, 4.7124f, 2.75f, 3.53f};               // right side, left side, two down the back
+            const float a = A[i], r = 0.205f;
+            glPushMatrix(); glTranslatef(std::sin(a) * r, 0.50f, std::cos(a) * r * 0.78f); glRotatef(a * 57.2958f, 0, 1, 0); glRotatef(-5.0f, 1, 0, 0);
+            g3d::box(V3(0, 0, 0), V3(0.06f, 0.62f, 0.012f));
+            g3d::color(lk.second); for (int j = 0; j < 5; j++) g3d::box(V3(0, -0.25f + j * 0.12f, 0.008f), V3(0.03f, 0.03f, 0.006f));
+            g3d::color(lk.trim);
+            glPopMatrix();
+        }
+        glPushMatrix(); glTranslatef(0, 0.16f, 0); glScalef(1.0f, 1.0f, 0.80f); g3d::torus(V3(0, 0, 0), 0.222f, 0.022f); glPopMatrix();
+    }
+    if (o == Outfit::PalestinianMan && lk.hat == 0 && !seated)
+    {
+        // a dark jacket worn open over the long robe
+        g3d::color(lk.second);
+        glPushMatrix(); glTranslatef(0, -0.04f, 0); glScalef(1.16f, 1.0f, 0.94f); mTorso.draw(); glPopMatrix();
+        g3d::color(top); g3d::box(V3(0, 1.16f, 0.172f), V3(0.08f, 0.56f, 0.02f));
+    }
+    if (o == Outfit::PalestinianMan && lk.hat == 1 && !seated)
+    {
+        // the keffiyeh worn round the neck, its two ends hanging down the front, with the black pattern
+        g3d::color(lk.scarf);
+        glPushMatrix(); glTranslatef(0, 1.42f, 0.0f); glScalef(1.0f, 1.0f, 0.85f); g3d::torus(V3(0, 0, 0), 0.12f, 0.05f); glPopMatrix();
+        for (int s = -1; s <= 1; s += 2) g3d::box(V3(s * 0.07f, 1.18f, 0.150f), V3(0.08f, 0.42f, 0.02f));
+        g3d::color(lk.trim);
+        for (int s = -1; s <= 1; s += 2)
+        {
+            for (int j = 0; j < 6; j++) g3d::box(V3(s * 0.07f, 1.01f + j * 0.065f, 0.162f), V3(0.082f, 0.008f, 0.006f));
+            for (int j = -1; j <= 1; j++) g3d::box(V3(s * 0.07f + j * 0.026f, 1.18f, 0.162f), V3(0.007f, 0.42f, 0.006f));
+            g3d::box(V3(s * 0.07f, 0.98f, 0.162f), V3(0.082f, 0.02f, 0.006f));   // the fringe line at the end
+        }
+    }
+    if (o == Outfit::SalwarWoman && !seated)
+    {
+        // embroidered kameez: gold bands at the hem and the cuffs, a gold neckline
+        g3d::color(lk.trim);
+        glPushMatrix(); glTranslatef(0, 0.55f, 0); glScalef(1.0f, 1.0f, 0.80f); g3d::torus(V3(0, 0, 0), 0.215f, 0.018f); glPopMatrix();
+        ellipsoid(V3(0, 1.34f, 0.125f), 0.06f, 0.07f, 0.02f);
+        // the dupatta: falls from the shoulders down the back, with a V across the front
+        g3d::color(lk.scarf);
+        g3d::box(V3(0, 0.98f, -0.165f), V3(0.30f, 0.80f, 0.02f));
+        for (int s = -1; s <= 1; s += 2)
+        {
+            glPushMatrix(); glTranslatef(s * 0.08f, 1.24f, 0.150f); glRotatef(s * 22.0f, 0, 0, 1);
+            g3d::box(V3(0, 0, 0), V3(0.07f, 0.34f, 0.02f));
+            glPopMatrix();
+        }
+        g3d::color(lk.trim); g3d::box(V3(0, 0.59f, -0.176f), V3(0.30f, 0.03f, 0.006f));
+    }
     if (o == Outfit::Thobe || o == Outfit::Dishdasha || o == Outfit::PanjabiLungi)   // placket with buttons
     {
         g3d::color(Color{top.r * 0.85f, top.g * 0.85f, top.b * 0.85f, 1});
@@ -1024,7 +1263,20 @@ void drawVillager(const V3& p, float yaw, float walk, const Look& lk, bool ballo
         glTranslatef(s * 0.21f, 1.38f, 0);
         glRotatef(seated ? -40.0f : -s * sw * 57.2958f, 1, 0, 0);
         glRotatef(s * 6.0f, 0, 0, 1);
-        g3d::color(top); limb(0.55f, 0.06f);
+        if (gown) glRotatef(-s * sw * 0.5f * 57.2958f, 1, 0, 0);               // softer arm swing
+        g3d::color(o == Outfit::Sari || (o == Outfit::PalestinianMan && lk.hat == 0) ? lk.second : top); limb(0.55f, 0.06f);
+        if (o == Outfit::SalwarWoman || o == Outfit::PalestinianWoman) { g3d::color(lk.trim); g3d::cylinder(V3(0, -0.52f, 0), 0.062f, 0.035f); }
+        if (lk.flag && s > 0 && !seated)
+        {
+            // a little Bangladesh flag on a stick: green with a red disc a little toward the pole
+            g3d::color(rgb(0.55f, 0.40f, 0.25f)); g3d::cylinder(V3(0, -0.62f, 0.06f), 0.012f, 1.00f);
+            glPushMatrix(); glTranslatef(0, 0.30f, 0.06f); glRotatef(25.0f * std::sin(walk * 1.3f + p.x), 0, 1, 0);
+            g3d::color(rgb(0.00f, 0.42f, 0.31f)); g3d::box(V3(0.19f, 0, 0), V3(0.36f, 0.22f, 0.012f));
+            g3d::color(rgb(0.86f, 0.10f, 0.16f));
+            for (int f = -1; f <= 1; f += 2) ellipsoid(V3(0.17f, 0, f * 0.007f), 0.066f, 0.066f, 0.004f);
+            glPopMatrix();
+        }
+        if (gown) { g3d::color(lk.second); g3d::cylinder(V3(0, -0.53f, 0), 0.058f, 0.04f); }   // lace cuffs
         g3d::color(lk.skin); g3d::sphere(V3(0, -0.57f, 0), 0.055f);
         glPopMatrix();
     }
@@ -1062,11 +1314,54 @@ void drawVillager(const V3& p, float yaw, float walk, const Look& lk, bool ballo
         g3d::color(lk.scarf);
         ellipsoid(V3(0, hy + hr * 0.08f, -hr * 0.28f), hr * 1.16f, hr * 1.18f, hr * 1.05f);
         glPushMatrix(); glTranslatef(0, hy - 1.60f, 0); glScalef(1.0f, 1.0f, 0.85f); mDrape.draw(); glPopMatrix();
+        if (gown)
+        {
+            // a longer, flowing hijab: it falls over the shoulders and down the upper back in a soft point
+            glPushMatrix(); glTranslatef(0, hy - 1.60f, 0); glScalef(1.0f, 1.0f, 0.88f); mBackDrape.draw(); glPopMatrix();
+            glPushMatrix(); glTranslatef(0, hy - 0.34f, -0.15f); glRotatef(8.0f + 2.0f * std::sin(walk), 1, 0, 0);
+            ellipsoid(V3(0, 0.0f, 0), 0.155f, 0.15f, 0.045f);
+            glPopMatrix();
+            g3d::color(Color{lk.scarf.r * 0.92f, lk.scarf.g * 0.85f, lk.scarf.b * 0.88f, 1});      // a fold line framing the face
+            glPushMatrix(); glTranslatef(0, hy + hr * 0.02f, hr * 0.50f); glRotatef(90, 1, 0, 0); glScalef(0.92f, 1.0f, 1.12f); g3d::torus(V3(0, 0, 0), hr * 0.92f, hr * 0.08f); glPopMatrix();
+            g3d::color(rgb(0.99f, 0.96f, 0.94f)); g3d::sphere(V3(hr * 0.95f, hy - hr * 0.55f, hr * 0.35f), hr * 0.07f);   // a pearl pin
+        }
+        if (o == Outfit::Sari || o == Outfit::SalwarWoman)
+        {
+            // the anchal / dupatta over the head: its border frames the face, and it falls down the back
+            g3d::color(o == Outfit::Sari ? lk.trim : gfx::shade(lk.scarf, 0.85f));
+            glPushMatrix(); glTranslatef(0, hy + hr * 0.02f, hr * 0.48f); glRotatef(90, 1, 0, 0); glScalef(0.95f, 1.0f, 1.12f); g3d::torus(V3(0, 0, 0), hr * 0.95f, hr * 0.10f); glPopMatrix();
+            g3d::color(lk.scarf);
+            g3d::box(V3(0, hy - 0.22f, -hr * 1.05f), V3(hr * 1.9f, 0.36f, 0.02f));
+        }
         if (o == Outfit::Abaya && lk.veil)                                  // niqab: covers below the eyes
         {
             ellipsoid(V3(0, hy - hr * 0.35f, hr * 0.42f), hr * 0.95f, hr * 0.70f, hr * 0.62f);
         }
     }
+
+    else if (o == Outfit::PalestinianMan && lk.hat == 0)
+    {
+        // the keffiyeh on the head: white with the black "fishnet" pattern, falling to the shoulders,
+        // held by a black agal
+        g3d::color(lk.scarf);
+        ellipsoid(V3(0, hy + hr * 0.12f, -hr * 0.18f), hr * 1.18f, hr * 1.10f, hr * 1.10f);
+        g3d::box(V3(0, hy - hr * 0.9f, -hr * 0.55f), V3(hr * 2.3f, hr * 1.8f, hr * 0.5f));
+        g3d::color(lk.trim);
+        for (int i = 0; i < 6; i++)                                             // the "fishnet" pattern: a diamond lattice of
+            for (int j = 0; j < 16; j++)                                        // dark stitches over the top, sides and back
+            {
+                const float lat = -0.35f + i * 0.30f + (j & 1) * 0.15f, lon = j * 0.3927f;
+                if (std::cos(lon) > 0.25f && lat < 1.0f) continue;              // keep the face free
+                const V3 n(std::cos(lat) * std::sin(lon), std::sin(lat), std::cos(lat) * std::cos(lon));
+                ellipsoid(V3(n.x * hr * 1.19f, hy + hr * 0.12f + n.y * hr * 1.11f, -hr * 0.18f + n.z * hr * 1.11f), hr * 0.075f, hr * 0.075f, hr * 0.075f);
+            }
+        for (int i = 0; i < 5; i++) g3d::box(V3(0, hy - hr * 0.2f - i * hr * 0.35f, -hr * 0.81f), V3(hr * 2.32f, hr * 0.05f, hr * 0.02f));   // the back
+        for (int i = -3; i <= 3; i++) g3d::box(V3(i * hr * 0.32f, hy - hr * 0.9f, -hr * 0.81f), V3(hr * 0.05f, hr * 1.8f, hr * 0.02f));
+        g3d::box(V3(0, hy - hr * 1.78f, -hr * 0.81f), V3(hr * 2.32f, hr * 0.10f, hr * 0.02f));                   // the fringe
+        g3d::color(rgb(0.05f, 0.05f, 0.05f));
+        glPushMatrix(); glTranslatef(0, hy + hr * 0.62f, -hr * 0.12f); g3d::torus(V3(0, 0, 0), hr * 0.84f, hr * 0.13f); glPopMatrix();
+    }
+
     else if (o == Outfit::Thobe)
     {
         // ghutra (head cloth) falling to the shoulders, held by a black agal
@@ -1085,7 +1380,24 @@ void drawVillager(const V3& p, float yaw, float walk, const Look& lk, bool ballo
             g3d::color(rgb(0.97f, 0.95f, 0.88f)); g3d::cylinder(V3(0, hy + hr * 0.45f, 0), hr * 0.98f, hr * 0.62f);
             g3d::color(lk.second);               g3d::cylinder(V3(0, hy + hr * 0.62f, 0), hr * 1.0f, hr * 0.16f);
         }
-        else if ((o == Outfit::PanjabiLungi || o == Outfit::SalwarMan || ((o == Outfit::WesternMan || o == Outfit::KidBoy) && lk.cap)))
+        else if (o == Outfit::SalwarMan && lk.hat == 0)
+        {
+            // Sindhi cap: a round embroidered cap in bright colours with mirror work and the front cut-out
+            g3d::color(lk.scarf);                g3d::cylinder(V3(0, hy + hr * 0.40f, 0), hr * 1.02f, hr * 0.62f);
+            g3d::color(rgb(0.95f, 0.78f, 0.25f)); g3d::cylinder(V3(0, hy + hr * 0.55f, 0), hr * 1.04f, hr * 0.12f);
+            g3d::color(rgb(0.10f, 0.35f, 0.55f)); g3d::cylinder(V3(0, hy + hr * 0.82f, 0), hr * 1.03f, hr * 0.10f);
+            g3d::color(rgb(0.92f, 0.95f, 1.0f));
+            for (int i = 0; i < 8; i++) { const float a = i * 0.785f + 0.39f; if (std::cos(a) > 0.85f) continue; g3d::sphere(V3(std::sin(a) * hr * 1.03f, hy + hr * 0.70f, std::cos(a) * hr * 1.03f), hr * 0.07f); }
+            g3d::color(lk.hair); g3d::box(V3(0, hy + hr * 0.58f, hr * 0.98f), V3(hr * 0.55f, hr * 0.36f, hr * 0.10f));   // the arch cut-out at the front
+        }
+        else if (o == Outfit::SalwarMan)
+        {
+            // karakul (Jinnah) cap: grey lamb's wool, boat-shaped, longer front to back
+            g3d::color(rgb(0.42f, 0.40f, 0.40f));
+            ellipsoid(V3(0, hy + hr * 0.62f, -hr * 0.02f), hr * 0.92f, hr * 0.45f, hr * 1.18f);
+            g3d::color(rgb(0.50f, 0.48f, 0.47f)); g3d::box(V3(0, hy + hr * 0.98f, -hr * 0.02f), V3(hr * 0.15f, hr * 0.10f, hr * 1.6f));
+        }
+        else if ((o == Outfit::PanjabiLungi || ((o == Outfit::WesternMan || o == Outfit::KidBoy) && lk.cap)))
         {
             g3d::color(o == Outfit::SalwarMan ? lk.second : rgb(0.97f, 0.97f, 0.97f));        // tupi / kufi prayer cap
             ellipsoid(V3(0, hy + hr * 0.50f, -hr * 0.05f), hr * 0.98f, hr * 0.55f, hr * 0.98f);

@@ -17,6 +17,7 @@ namespace
 {
 
 int   score_ = 0;
+bool  woman_ = true;                         // the player: a woman by default (Settings)
 int   perWhere_[(int)Where::COUNT] = {};
 float shown_ = 0.0f;                 // displayed score rolls towards score_ (exponential smoothing)
 float shownWhere_[(int)Where::COUNT] = {};   // the same for every scene's own score
@@ -82,6 +83,9 @@ void update(double dtIn)
 }
 
 int score() { return score_; }
+void giveStartingBank() { score_ = START_POINTS; shown_ = (float)START_POINTS; }
+bool playerWoman() { return woman_; }
+void setPlayerWoman(bool woman) { woman_ = woman; }
 int scoreAt(Where w) { return perWhere_[(int)w]; }
 const std::vector<Event>& events() { return events_; }
 int restarts() { return restarts_; }

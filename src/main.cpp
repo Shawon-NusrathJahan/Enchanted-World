@@ -12,7 +12,7 @@
 //         ESC    quit
 //
 // Test options (single frame, then exit):
-//   EnchantedWorld --shot <seconds> <file.ppm> [--hour H] [--scene garden|playground|station|hospital|inside|lab3d|fair] [--fair SPEC]
+//   EnchantedWorld --shot <seconds> <file.ppm> [--hour H] [--scene garden|playground|station|hospital|inside|lab3d|fair|mosque|mosquew] [--fair SPEC]
 //                   [--hub] [--click X Y] [--key FGPC]
 
 #include <GL/glew.h>
@@ -42,6 +42,7 @@
 #include "lab3d.h"
 #include "fair3d.h"
 #include "fairlogic.h"
+#include "mosque.h"
 
 using namespace std;
 
@@ -224,6 +225,7 @@ static void keyCallback(GLFWwindow* window, int key, int, int action, int)
         // Esc: close the prize shelf if it is open; on the title screen or in the village hub it
         // quits the game; anywhere else (a scene, the fair, the film) it goes back to the village
         if (inventory::isOpen()) inventory::close();
+        else if (scenes::closeModal()) {}
         else if (scenes::current == SceneId::Fair && fair3d::consumesEsc()) {}
         else if (getAnimState().waiting || scenes::atVillageHub(getAnimState())) glfwSetWindowShouldClose(window, GLFW_TRUE);
         else scenes::goToVillage(now);
@@ -317,6 +319,8 @@ int main(int argc, char** argv)
 
     font::init();
     game::init();
+    game::giveStartingBank();                                   // 100 points in the bank (game.h START_POINTS)
+    fair::startWith(fair::START_TICKETS);                       // 50 fair tickets (fairlogic.h START_TICKETS)
     theme::init();
     hospital::init();
     playground::init();
@@ -342,6 +346,8 @@ int main(int argc, char** argv)
             else if (sc == "inside")     scenes::current = SceneId::HospitalInside;
             else if (sc == "lab3d")      scenes::current = SceneId::Lab3D;
             else if (sc == "fair")       scenes::current = SceneId::Fair;
+            else if (sc == "mosque")     { scenes::current = SceneId::Mosque; mosque::enter(mosque::Side::Men); }
+            else if (sc == "mosquew")    { scenes::current = SceneId::Mosque; mosque::enter(mosque::Side::Women); }
         }
         if (openHub) scenes::goToVillage(glfwGetTime());
         for (char ch : keysToPress)
@@ -427,7 +433,7 @@ int main(int argc, char** argv)
         }
         // the prize shelf is a modal window: the scene underneath gets no clicks while it is open
         const ui::Mouse realMouse = ui::mouse;
-        if (inventory::isOpen()) { ui::mouse.pressed = ui::mouse.released = ui::mouse.down = false; ui::mouse.valid = false; }
+        if (inventory::isOpen() || scenes::modalOpen()) { ui::mouse.pressed = ui::mouse.released = ui::mouse.down = false; ui::mouse.valid = false; }
         if (scenes::atVillageHub(getAnimState()) && ui::mouse.pressed && ui::mouse.valid &&
             std::hypot(ui::mouse.x - (-gfx::WORLD_W + 0.095f), ui::mouse.y - 0.895f) > 0.07f)   // not the restart button
         {

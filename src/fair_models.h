@@ -67,15 +67,25 @@ void updateFountain(float dt);                               // particle system
 
 // characters
 // a Muslim community from many backgrounds
-enum class Outfit { PanjabiLungi, Sari, Thobe, Dishdasha, Abaya, SalwarMan, SalwarWoman, WesternMan, WesternWoman, KidBoy, KidGirl, COUNT };
+enum class Outfit { PanjabiLungi, Sari, Thobe, Dishdasha, Abaya, SalwarMan, SalwarWoman, WesternMan, WesternWoman, PalestinianMan, PalestinianWoman, KidBoy, KidGirl, COUNT,
+                    Gown };   // Gown: only you (the woman player) - a long pink gown with a matching hijab
 struct Look
 {
     Outfit outfit = Outfit::WesternMan;
     Color  main, second, skin, hair, scarf;      // garment, second garment / trim, skin, hair, scarf or cap
     float  h = 1.7f;                              // height in metres
     bool   beard = false, veil = false, cap = false;
+    bool   flag = false;                          // waving a little Bangladesh flag
+    bool   gamchha = false;                       // Bangladeshi red-and-white checked cloth over the shoulder
+    int    hat = 0;                               // Pakistani men: 0 Sindhi cap, 1 karakul (Jinnah) cap; Palestinian men: 0 keffiyeh on the head, 1 round the neck                             // Pakistani men: 0 Sindhi cap, 1 karakul (Jinnah) cap
+    Color  trim;                                  // lungi checks, sari border, embroidery, waistcoat
 };
+// Who you meet at the fair (lookFor): mostly Bangladeshi (panjabi + checked lungi + gamchha,
+// saris with wide borders and the anchal over the head), Pakistani (shalwar kameez with a
+// waistcoat and a Sindhi or karakul cap; embroidered kameez with a dupatta), Arab (white thobe,
+// black abaya), Omani (dishdasha), Western Muslims and children (some waving Bangladesh flags).
 Look lookFor(int seed);                          // varied, deterministic per seed
+Look lookForOutfit(Outfit o, int seed);          // the same, for a given outfit (test line-up)
 Look lookPlayer(bool woman);                     // you
 bool isMan(const Look& lk);
 void drawVillager(const V3& p, float yaw, float walk, const Look& lk, bool balloon = false);

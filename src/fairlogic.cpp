@@ -48,6 +48,7 @@ bool firstVisitBonus()
     return true;
 }
 
+void startWith(int n) { tickets_ = n; welcomed_ = true; }
 int tickets()    { return tickets_; }
 int affordable() { return std::max(0, game::score() / POINTS_PER_TICKET); }
 
