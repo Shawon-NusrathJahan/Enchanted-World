@@ -1,23 +1,25 @@
 // Enchanted Garden - cinematic mountain -> village -> garden animation
 // C++17, OpenGL 2.1 (immediate mode), GLFW + GLEW
 //
-// Mouse:  top-left arrow = restart the whole film      top-right map = go to a location
-//         Playground: click swings / see-saw / ball, drag children onto rides
+// Mouse:  top-left arrow = restart the whole film      top-right map = back to the village hub
+//         Village hub: click a place to visit it (unfinished places show "under construction")
+//         Playground: click swings / see-saw / ball, drag children onto rides, swipe up on see-saw kids
 //         Station:    click signals / points / footbridge / entrance / a train, drag passengers
-// Keys:   SPACE  pause / resume          R        restart
-//         1..5   jump to a stage         <- / ->  skip -2 s / +2 s
+// Keys:   SPACE  pause / resume          R        restart (back to the title screen, score is kept)
+//         0..5   jump to a stage (0 = title)        <- / ->  skip -2 s / +2 s
 //         O      view culling on / off   T        TEST: cycle day/afternoon/evening/night
-//         ESC    close map / quit
+//         ESC    quit
 //
 // Test options (single frame, then exit):
 //   EnchantedGarden --shot <seconds> <file.ppm> [--hour H] [--scene garden|playground|station|hospital|inside]
-//                   [--map] [--click X Y]
+//                   [--hub] [--click X Y]
 
 #include <GL/glew.h>
 #include <GLFW/glfw3.h>
 
 #include <cmath>
 #include <cstdio>
+#include <algorithm>
 #include <cstdlib>
 #include <iostream>
 #include <vector>
@@ -33,6 +35,8 @@
 #include "scenes.h"
 #include "theme.h"
 #include "ui.h"
+#include "font.h"
+#include "game.h"
 
 using namespace std;
 
@@ -207,16 +211,16 @@ static void keyCallback(GLFWwindow* window, int key, int, int action, int)
     switch (key)
     {
     case GLFW_KEY_ESCAPE:
-        if (scenes::mapOpen) scenes::mapOpen = false;
-        else glfwSetWindowShouldClose(window, GLFW_TRUE);
+        glfwSetWindowShouldClose(window, GLFW_TRUE);
         break;
     case GLFW_KEY_SPACE:  toggleAnimation(); break;
     case GLFW_KEY_R:      scenes::restartFromBeginning(now); break;
-    case GLFW_KEY_1:      scenes::current = SceneId::Intro; scenes::mapOpen = false; jumpToPhase(PHASE_OPENING, now); break;
-    case GLFW_KEY_2:      scenes::current = SceneId::Intro; scenes::mapOpen = false; jumpToPhase(PHASE_REVEAL, now); break;
-    case GLFW_KEY_3:      scenes::current = SceneId::Intro; scenes::mapOpen = false; jumpToPhase(PHASE_JOURNEY, now); break;
-    case GLFW_KEY_4:      scenes::current = SceneId::Intro; scenes::mapOpen = false; jumpToPhase(PHASE_GARDEN_REVEAL, now); break;
-    case GLFW_KEY_5:      scenes::current = SceneId::Intro; scenes::mapOpen = false; jumpToPhase(PHASE_LIVING_GARDEN, now); break;
+    case GLFW_KEY_0:      scenes::current = SceneId::Intro; jumpToPhase(PHASE_TITLE, now); break;
+    case GLFW_KEY_1:      scenes::current = SceneId::Intro; jumpToPhase(PHASE_OPENING, now); break;
+    case GLFW_KEY_2:      scenes::current = SceneId::Intro; jumpToPhase(PHASE_REVEAL, now); break;
+    case GLFW_KEY_3:      scenes::current = SceneId::Intro; jumpToPhase(PHASE_JOURNEY, now); break;
+    case GLFW_KEY_4:      scenes::current = SceneId::Intro; jumpToPhase(PHASE_GARDEN_REVEAL, now); break;
+    case GLFW_KEY_5:      scenes::current = SceneId::Intro; jumpToPhase(PHASE_LIVING_GARDEN, now); break;
     case GLFW_KEY_LEFT:   seekAnimation(-2.0, now); break;
     case GLFW_KEY_RIGHT:  seekAnimation(2.0, now); break;
     case GLFW_KEY_O:      gfx::cullingEnabled = !gfx::cullingEnabled; break;
@@ -229,12 +233,13 @@ static void keyCallback(GLFWwindow* window, int key, int, int action, int)
 int main(int argc, char** argv)
 {
     // optional test options (see top of file)
-    bool        shotMode = false, openMap = false, doClick = false;
+    bool        shotMode = false, openHub = false, doClick = false;
     double      shotTime = 0.0;
     const char* shotFile = "shot.ppm";
     float       testHour = -1.0f, clickX = 0.0f, clickY = 0.0f;
     const char* testScene = nullptr;
     double      simSeconds = 0.0, afterSeconds = 0.0;
+    int         repeat = 1;
     bool        haveCursor = false;
     float       curX = 0.0f, curY = 0.0f;
     for (int i = 1; i < argc; i++)
@@ -245,8 +250,9 @@ int main(int argc, char** argv)
         else if (a == "--scene" && i + 1 < argc) { testScene = argv[++i]; }
         else if (a == "--simulate" && i + 1 < argc) { simSeconds = atof(argv[++i]); }
         else if (a == "--after" && i + 1 < argc)    { afterSeconds = atof(argv[++i]); }
+        else if (a == "--repeat" && i + 1 < argc)   { repeat = atoi(argv[++i]); }
         else if (a == "--cursor" && i + 2 < argc) { haveCursor = true; curX = (float)atof(argv[i + 1]); curY = (float)atof(argv[i + 2]); i += 2; }
-        else if (a == "--map")                   { openMap = true; }
+        else if (a == "--hub")                   { openHub = true; }
         else if (a == "--click" && i + 2 < argc) { doClick = true; clickX = (float)atof(argv[i + 1]); clickY = (float)atof(argv[i + 2]); i += 2; }
     }
 
@@ -259,6 +265,7 @@ int main(int argc, char** argv)
     glfwWindowHint(GLFW_CONTEXT_VERSION_MAJOR, 2);
     glfwWindowHint(GLFW_CONTEXT_VERSION_MINOR, 1);
     glfwWindowHint(GLFW_SAMPLES, 4);                            // smooth edges (MSAA)
+    glfwWindowHint(GLFW_STENCIL_BITS, 8);                       // stencil masks (pond reflections)
 
     GLFWwindow* window = glfwCreateWindow(START_W, START_H, "Enchanted Garden", NULL, NULL);
     if (window == NULL)
@@ -285,6 +292,8 @@ int main(int argc, char** argv)
     glBlendFunc(GL_SRC_ALPHA, GL_ONE_MINUS_SRC_ALPHA);
     glEnable(GL_MULTISAMPLE);
 
+    font::init();
+    game::init();
     theme::init();
     hospital::init();
     playground::init();
@@ -297,7 +306,8 @@ int main(int argc, char** argv)
 
     if (shotMode)
     {
-        seekAnimation(shotTime, glfwGetTime());
+        if (shotTime >= 0.0) seekAnimation(shotTime, glfwGetTime());   // --shot -1 = title screen (logo fully shown)
+        else { for (int i = 0; i < 300; i++) updateAnimation(glfwGetTime() + i * 0.02); }
         theme::snap();
         if (testScene)
         {
@@ -308,7 +318,7 @@ int main(int argc, char** argv)
             else if (sc == "hospital")   scenes::current = SceneId::HospitalOutside;
             else if (sc == "inside")     scenes::current = SceneId::HospitalInside;
         }
-        scenes::mapOpen = openMap;
+        if (openHub) scenes::goToVillage(glfwGetTime());
         if (simSeconds > 0.0)                                   // run the garden simulation forward (for tests)
         {
             ui::mouse.valid = haveCursor; ui::mouse.x = curX; ui::mouse.y = curY;
@@ -317,15 +327,30 @@ int main(int argc, char** argv)
             {
                 gardensim::update(1.0 / 60.0, as, ui::mouse, scenes::isIntroOrGarden() && as.gardenBlend >= 1.0f);
                 scenes::updateLocation(1.0 / 60.0);
+                game::update(1.0 / 60.0);
             }
         }
         if (doClick)                                            // simulate one left click at world position X,Y
         {
-            ui::mouse.valid = true; ui::mouse.x = clickX; ui::mouse.y = clickY; ui::mouse.pressed = true;
+            for (int r = 0; r < repeat; r++)                    // --repeat N: N clicks, 0.5 s apart
             {
+                ui::mouse.valid = true; ui::mouse.x = clickX; ui::mouse.y = clickY; ui::mouse.pressed = true;
+                if (scenes::atVillageHub(getAnimState()))       // village hub: draw once so the hovered place is known
+                {
+                    renderFrame(window, shotTime);
+                    scenes::hubClick(villageHubHover(), shotTime - 0.5);   // pop-up 0.5 s old in the picture
+                }
                 const AnimState& as = getAnimState();
-                gardensim::update(1.0 / 60.0, as, ui::mouse, scenes::isIntroOrGarden() && as.gardenBlend >= 1.0f && !scenes::mapOpen);
+                gardensim::update(1.0 / 60.0, as, ui::mouse, scenes::isIntroOrGarden() && as.gardenBlend >= 1.0f);
                 scenes::updateLocation(1.0 / 60.0);
+                game::update(1.0 / 60.0);
+                ui::mouse.pressed = false;
+                if (r + 1 < repeat)
+                    for (double t = 0.0; t < 0.5; t += 1.0 / 60.0)
+                    {
+                        scenes::updateLocation(1.0 / 60.0);
+                        game::update(1.0 / 60.0);
+                    }
             }
             renderFrame(window, shotTime);
             ui::endFrame();
@@ -334,6 +359,7 @@ int main(int argc, char** argv)
             {
                 gardensim::update(1.0 / 60.0, as2, ui::mouse, scenes::isIntroOrGarden() && as2.gardenBlend >= 1.0f);
                 scenes::updateLocation(1.0 / 60.0);
+                game::update(1.0 / 60.0);
             }
         }
         renderFrame(window, shotTime);
@@ -350,15 +376,32 @@ int main(int argc, char** argv)
     while (!glfwWindowShouldClose(window))
     {
         const double now = glfwGetTime();
-        const double dt  = now - prev;
+        // frame-time smoothing: clamp spikes (window drag, alt-tab) and low-pass filter the
+        // step with an exponential moving average, so simulations move evenly (no stutter)
+        static double dtSmooth = 1.0 / 60.0;
+        const double raw = std::min(0.1, std::max(0.0, now - prev));
+        dtSmooth += (raw - dtSmooth) * 0.2;
+        const double dt = dtSmooth;
         prev = now;
 
         theme::update(dt);                                      // follows the device clock
         updateAnimation(now);
         updateMouse(window);
+        game::update(dt);
+        if (getAnimState().waiting && ui::mouse.pressed && ui::mouse.valid)   // title screen: the first click starts the film
+        {
+            startFilm(now);
+            ui::mouse.pressed = false;                          // this click does nothing else
+        }
+        if (scenes::atVillageHub(getAnimState()) && ui::mouse.pressed && ui::mouse.valid &&
+            std::hypot(ui::mouse.x - (-gfx::WORLD_W + 0.095f), ui::mouse.y - 0.895f) > 0.07f)   // not the restart button
+        {
+            // village hub: the place under the mouse (picked through the inverse layer transform)
+            if (scenes::hubClick(villageHubHover(), now)) ui::mouse.pressed = false;
+        }
         {
             const AnimState& as = getAnimState();
-            const bool interactive = scenes::isIntroOrGarden() && as.gardenBlend >= 1.0f && !scenes::mapOpen;
+            const bool interactive = scenes::isIntroOrGarden() && as.gardenBlend >= 1.0f;
             gardensim::update(dt, as, ui::mouse, interactive);
             scenes::updateLocation(dt);
         }
