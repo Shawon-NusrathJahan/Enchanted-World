@@ -101,6 +101,9 @@ struct Swing
     float rewardCd = 0;               // good-push reward cooldown
     bool  warned = false;             // "too high" warning shown for this ride
     float maxAmp = 0;                 // largest amplitude seen (degrees, statistics)
+    int   pendingPushes = 0;          // your pushes still waiting to be judged safe
+    float pendingT = 0;               // time left before they count as safe
+    bool  pushedThisRide = false;     // you pushed this child during this ride
 };
 
 struct Seesaw

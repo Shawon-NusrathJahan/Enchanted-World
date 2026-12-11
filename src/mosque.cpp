@@ -144,6 +144,7 @@ struct Look
 };
 
 V2   dirOf(float a) { return V2(std::sin(a), -std::cos(a)); }
+void capsuleV(float x, float y0, float y1, float w) { thickLine(x, y0, x, y1, w); circle(x, y0, w * 0.5f, 10); circle(x, y1, w * 0.5f, 10); }
 void capsule(const V2& a, const V2& b, float w) { thickLine(a.x, a.y, b.x, b.y, w); circle(a.x, a.y, w * 0.5f, 10); circle(b.x, b.y, w * 0.5f, 10); }
 
 struct Box { float x0, y0, x1, y1; std::string label; };
@@ -518,12 +519,14 @@ Look woman(float seed)
 // before -> iqamah -> the congregation (2 / 3 / 5 minutes) -> dhikr -> some leave, the rest stay
 enum class Phase { Free, Before, Iqamah, Congregation, Dhikr, Disperse, After, Night };
 constexpr float IQAMAH = 4.0f, DHIKR = 6.0f, DISPERSE = 4.0f;
+constexpr float ROW_VIEW_AFTER = 8.0f;   // seconds of the whole hall before your view moves into the 3rd row
 
 double simSec_ = 0.0;                    // game seconds since the start (drives the prayer clock)
 double forcedStart_ = -1e9;              // test: a congregation started by hand (J key)
 float  forcedHour_ = 13.6f;
 
-float congregationLength(int rakahs) { return rakahs <= 2 ? 120.0f : rakahs == 3 ? 180.0f : 300.0f; }
+// 2.5 minutes per rak'ah: Fajr (2) 5 min, Maghrib (3) 7.5 min, Dhuhr / Asr / Isha (4) 10 min
+float congregationLength(int rakahs) { return rakahs * 150.0f; }
 float jamaahHour(const Prayer& p)
 {
     const std::string n = p.name;
@@ -541,13 +544,13 @@ void fitSalah(std::vector<Key>& K, float length)
     for (const Key& k : K)
     {
         if (k.pose.torso > 3.0f && k.pose.upper > 0.2f && k.pose.hy > 0.4f) wQ += k.rakah <= 2 ? 1.5f : 1.0f;   // qiyam (hands folded)
-        else if (k.pose.finger > 0.5f) wT += 1.0f;                                                              // tashahhud
+        else if (k.pose.finger > 0.5f) wT += (&k == &K.back() - 2) ? 2.0f : 1.0f;                             // tashahhud (the final one is longer)
         else wO += k.hold;
     }
     for (Key& k : K)
     {
         if (k.pose.torso > 3.0f && k.pose.upper > 0.2f && k.pose.hy > 0.4f) k.hold += extra * 0.70f * (k.rakah <= 2 ? 1.5f : 1.0f) / wQ;
-        else if (k.pose.finger > 0.5f) k.hold += extra * 0.20f / wT;
+        else if (k.pose.finger > 0.5f) k.hold += extra * 0.20f * ((&k == &K.back() - 2) ? 2.0f : 1.0f) / wT;
         else k.hold += extra * 0.10f * k.hold / wO;
     }
 }
@@ -843,12 +846,175 @@ void drawPeople(float t)
     }
 }
 
+// ===========================================================================
+// "You are in the 3rd row": the congregation seen from behind, facing the qibla wall
+// ===========================================================================
+double enteredSim_ = -1e9;               // when the visitor came into the hall (game seconds)
+float  rowBlend_ = 0.0f;                 // 0 = side view of the hall, 1 = your view from the 3rd row
+
+// one worshipper seen from BEHIND (orthographic from the back): the same pose (joint angles)
+// as the side view, projected onto the screen plane - only heights survive, depth is hidden
+void drawFromBehind(float x, float y, float H, const Pose& p, const Look& lk)
+{
+    const float dTy = -std::cos(p.torso);                                // the torso's upward part (1 = upright)
+    const float hipY = y + p.hy * H, shY = hipY + 0.27f * std::max(0.0f, dTy) * H;
+    const Color legC = lk.woman ? lk.dress : lk.pants, body = lk.dress, skin = lk.skin;
+    setColor(rgb(0, 0, 0, 0.18f)); ellipse(x, y, 0.20f * H, 0.03f * H, 14);
+    if (p.hy > 0.40f)                                                     // standing or bowing: the legs
+    {
+        setColor(legC);
+        if (lk.woman) quad(x - 0.13f * H, y, x + 0.13f * H, y, x + 0.09f * H, hipY, x - 0.09f * H, hipY);
+        else { rect(x - 0.085f * H, y, x - 0.01f * H, hipY); rect(x + 0.01f * H, y, x + 0.085f * H, hipY); }
+        setColor(lk.woman ? shade(lk.dress, 0.8f) : skin);               // the heels
+        ellipse(x - 0.05f * H, y + 0.01f * H, 0.035f * H, 0.015f * H, 8); ellipse(x + 0.05f * H, y + 0.01f * H, 0.035f * H, 0.015f * H, 8);
+        if (!lk.woman) { setColor(body); quad(x - 0.11f * H, hipY - 0.20f * H, x + 0.11f * H, hipY - 0.20f * H, x + 0.10f * H, hipY, x - 0.10f * H, hipY); }   // the kurta's skirt
+    }
+    else                                                                   // sitting on the heels or prostrating:
+    {                                                                      // the soles of the feet show under the body
+        setColor(lk.woman ? shade(lk.dress, 0.8f) : shade(skin, 0.9f));
+        ellipse(x - 0.06f * H, y + 0.02f * H, 0.035f * H, 0.025f * H, 8); ellipse(x + 0.06f * H, y + 0.02f * H, 0.035f * H, 0.025f * H, 8);
+        setColor(legC); ellipse(x, y + 0.07f * H, 0.17f * H, 0.07f * H, 16);
+    }
+    // the back: upright = a tall torso; bowing / prostrating = the rounded back seen from behind
+    setColor(body);
+    if (dTy > 0.55f)
+    {
+        capsuleV(x, hipY, shY, 0.21f * H);
+        // arms at the sides (hands folded in front, hands on the thighs when sitting)
+        setColor(shade(body, 0.9f));
+        capsuleV(x - 0.12f * H, shY - 0.17f * H, shY - 0.01f * H, 0.055f * H); capsuleV(x + 0.12f * H, shY - 0.17f * H, shY - 0.01f * H, 0.055f * H);
+    }
+    else
+    {
+        const float by = p.hy > 0.40f ? hipY + 0.04f * H : hipY - 0.04f * H;   // ruku: level back; sujood: the back slopes down
+        ellipse(x, by, 0.13f * H, (p.hy > 0.40f ? 0.09f : 0.11f) * H, 16);
+        setColor(shade(body, 0.85f)); ellipse(x, by - 0.04f * H, 0.12f * H, 0.05f * H, 14);   // shade under the curve of the back
+        setColor(shade(body, 0.75f)); thickLine(x, by - 0.06f * H, x, by + 0.08f * H, 0.012f * H);   // the line of the spine / the robe's seam
+        if (p.hy > 0.40f) { setColor(shade(body, 0.9f)); capsuleV(x - 0.11f * H, y + 0.26f * H, by, 0.05f * H); capsuleV(x + 0.11f * H, y + 0.26f * H, by, 0.05f * H); }   // hands on the knees
+    }
+    // the back of the head (hidden in front of the body when bowing or prostrating)
+    if (dTy > 0.55f)
+    {
+        const float hy = shY + 0.11f * H, hr = 0.075f * H;
+        if (lk.woman)
+        {
+            setColor(lk.head); ellipse(x, shY - 0.05f * H, 0.17f * H, 0.16f * H, 18); circle(x, hy, hr * 1.30f, 16);   // the khimar over head and shoulders
+            if (std::fabs(p.look) > 0.5f) { setColor(skin); ellipse(x + p.look * hr * 0.95f, hy - hr * 0.1f, hr * 0.28f, hr * 0.55f, 10); }   // salam: the face turns
+        }
+        else
+        {
+            setColor(skin); circle(x, hy, hr, 16);
+            setColor(rgb(0.12f, 0.10f, 0.09f)); ellipse(x, hy - hr * 0.15f, hr * 0.85f, hr * 0.55f, 12);   // hair
+            setColor(lk.head); ellipse(x, hy + hr * 0.45f, hr * 0.95f, hr * 0.55f, 14);                    // the white cap
+            if (std::fabs(p.look) > 0.5f) { setColor(skin); ellipse(x + p.look * hr * 0.92f, hy - hr * 0.1f, hr * 0.25f, hr * 0.5f, 10); }
+        }
+    }
+}
+
+void drawRowView(float t)
+{
+    const bool men = side_ == Side::Men;
+    const Color wall = men ? rgb(0.95f, 0.92f, 0.84f) : rgb(0.96f, 0.91f, 0.90f);
+    const Color accent = men ? rgb(0.08f, 0.40f, 0.30f) : rgb(0.45f, 0.28f, 0.52f);
+    const Color gold = rgb(0.88f, 0.70f, 0.28f);
+    const Color carpet = men ? rgb(0.62f, 0.14f, 0.18f) : rgb(0.20f, 0.50f, 0.50f);
+    const float FY = -0.05f, FX = 1.25f;                                   // where the floor meets the qibla wall
+    // the qibla wall ahead, the side walls in perspective, the ceiling
+    rectV(-WORLD_W, FY, WORLD_W, 1.0f, wall, shade(wall, 0.92f));
+    setColor(shade(wall, 0.80f)); quad(-WORLD_W, -1.0f, -FX, FY, -FX, 0.78f, -WORLD_W, 1.0f); quad(FX, FY, WORLD_W, -1.0f, WORLD_W, 1.0f, FX, 0.78f);
+    setColor(shade(wall, 0.70f)); quad(-WORLD_W, 1.0f, -FX, 0.78f, FX, 0.78f, WORLD_W, 1.0f);
+    setColor(accent); rect(-FX, FY, FX, FY + 0.10f);                       // tiled dado
+    setColor(rgb(0.96f, 0.94f, 0.88f)); for (float x = -FX + 0.05f; x < FX; x += 0.10f) quad(x, FY + 0.01f, x + 0.04f, FY + 0.05f, x, FY + 0.09f, x - 0.04f, FY + 0.05f);
+    setColor(accent); rect(-FX, 0.62f, FX, 0.72f);                         // calligraphy band
+    setColor(gold);
+    for (float x = -FX + 0.05f; x < FX - 0.1f; x += 0.16f)
+    {
+        glBegin(GL_LINE_STRIP);
+        for (int i = 0; i <= 12; i++) { const float u = i / 12.0f; glVertex2f(x + u * 0.13f, 0.67f + 0.025f * std::sin(u * 9.0f + x * 3.0f)); }
+        glEnd();
+    }
+    if (men)
+    {
+        for (float wx : {-0.95f, -0.62f, 0.62f, 0.95f})                     // windows beside the mihrab
+        {
+            std::vector<V2> a = archPath(wx, 0.12f, 0.40f, 0.20f);
+            const bool o = gfx::useTint; gfx::useTint = false;
+            setColor(theme::skyColor(rgb(0.45f, 0.68f, 0.95f), 0.6f)); fillPoly(a);
+            gfx::useTint = o;
+            setColor(gold); outlinePoly(a, 0.008f, false);
+        }
+        // the mihrab, straight ahead, and the minbar on its right
+        setColor(accent); fillPoly(archPath(0.0f, FY, 0.34f, 0.42f));
+        setColor(gold); outlinePoly(archPath(0.0f, FY, 0.34f, 0.42f), 0.012f, false);
+        setColor(rgb(0.30f, 0.22f, 0.16f)); fillPoly(archPath(0.0f, FY, 0.34f, 0.30f));
+        setColor(rgb(0.45f, 0.33f, 0.22f)); fillPoly(archPath(0.0f, FY, 0.34f, 0.18f));
+        setColor(gold); outlinePoly(archPath(0.0f, FY, 0.34f, 0.30f), 0.008f, false);
+        drawLamp(0.0f, 0.42f, t);
+        setColor(rgb(0.52f, 0.33f, 0.18f));
+        for (int i = 0; i < 5; i++) rect(0.30f + i * 0.045f, FY, 0.345f + i * 0.045f, FY + 0.06f + i * 0.06f);
+        rect(0.52f, FY, 0.55f, FY + 0.50f); setColor(gold); fillPoly(archPath(0.535f, FY + 0.50f, FY + 0.50f, 0.10f));
+    }
+    else
+    {
+        // the women's front wall: a tiled arch panel and the speaker that carries the imam's voice
+        setColor(accent); fillPoly(archPath(0.0f, FY + 0.02f, 0.34f, 0.40f));
+        setColor(gold); outlinePoly(archPath(0.0f, FY + 0.02f, 0.34f, 0.40f), 0.010f, false);
+        setColor(rgb(0.93f, 0.88f, 0.92f)); fillPoly(archPath(0.0f, FY + 0.02f, 0.34f, 0.30f));
+        for (float px : {-0.75f, 0.75f}) { setColor(shade(accent, 1.2f)); rect(px - 0.18f, 0.08f, px + 0.18f, 0.48f); setColor(gold); rect(px - 0.18f, 0.08f, px + 0.18f, 0.095f); rect(px - 0.18f, 0.465f, px + 0.18f, 0.48f); }
+        setColor(rgb(0.25f, 0.25f, 0.28f)); rect(-0.06f, 0.52f, 0.06f, 0.58f);
+        setColor(rgb(0.45f, 0.45f, 0.50f)); circle(0.0f, 0.55f, 0.022f, 12);
+    }
+    for (float lx : {-0.70f, 0.70f}) drawLamp(lx, 0.86f, t);
+    // the carpet: from the wall to your feet, with the row lines in perspective
+    glBegin(GL_QUADS);
+    vtx(shade(carpet, 0.82f), -FX, FY); vtx(shade(carpet, 0.82f), FX, FY);
+    vtx(shade(carpet, 1.08f), WORLD_W, -1.0f); vtx(shade(carpet, 1.08f), -WORLD_W, -1.0f);
+    glEnd();
+    setColor(men ? rgb(0.90f, 0.72f, 0.35f, 0.7f) : rgb(0.95f, 0.90f, 0.75f, 0.7f));
+    for (float ry : {-0.12f, -0.30f, -0.62f})
+    {
+        const float k = (ry - FY) / (-1.0f - FY), hw = FX + (WORLD_W - FX) * k;
+        thickLine(-hw, ry, hw, ry, 0.006f + 0.006f * k);
+    }
+
+    // the people, in time with the imam (everyone a moment behind him)
+    float tIn = 0, local = 0;
+    const Timeline T = currentTimeline(tIn);
+    const Phase ph = phaseAt(T, tIn, local);
+    auto poseFor = [&](float lag) { return ph == Phase::Congregation ? seqPose(T.salah, local - lag, STAND) : STAND; };
+    auto L = [&](float seed) { return men ? man(seed) : woman(seed); };
+    if (men)
+    {
+        Look im = man(1.0f); im.dress = rgb(0.97f, 0.97f, 0.95f); im.beard = true;
+        drawFromBehind(0.0f, -0.07f, 0.30f, poseFor(0.0f), im);
+        const char* say = ""; float since = 99.0f;
+        seqPose(T.salah, local, STAND, &say, &since);
+        if (ph == Phase::Congregation) { bubbleText = say; bubbleAge = since; bubbleAt = V2(0.0f, 0.30f); }
+    }
+    else if (ph == Phase::Congregation)
+    {
+        const char* say = ""; float since = 99.0f;
+        seqPose(T.salah, local, STAND, &say, &since);
+        bubbleText = say; bubbleAge = since; bubbleAt = V2(0.30f, 0.50f);
+    }
+    for (int i = 0; i < 7; i++) drawFromBehind(-0.78f + 0.26f * i, -0.20f, 0.40f, poseFor(0.25f + 0.04f * i), L(40.0f + i));   // the 1st row
+    for (int i = 0; i < 6; i++) drawFromBehind(-1.00f + 0.40f * i, -0.50f, 0.58f, poseFor(0.30f + 0.05f * i), L(50.0f + i));  // the 2nd row
+    for (int i = 0; i < 4; i++)                                           // your row: the people beside you
+    {
+        const float x = (i < 2 ? -1.0f : 1.0f) * (i % 2 ? 1.45f : 0.72f);
+        drawFromBehind(x, -0.99f, 0.88f, poseFor(0.35f + 0.05f * i), L(60.0f + i));
+    }
+    // your own place in the row: a prayer mat edge at the bottom
+    setColor(men ? rgb(0.10f, 0.45f, 0.32f) : rgb(0.55f, 0.30f, 0.55f)); quad(-0.30f, -1.0f, 0.30f, -1.0f, 0.24f, -0.90f, -0.24f, -0.90f);
+    setColor(gold); thickLine(-0.24f, -0.905f, 0.24f, -0.905f, 0.006f);
+}
+
 }   // namespace
 
 // ---------------------------------------------------------------------------
 const char* prayerNow(float h) { return prayerOf(h).name; }
 
-void enter(Side s) { side_ = s; }
+void enter(Side s) { side_ = s; enteredSim_ = simSec_; rowBlend_ = 0.0f; }
 
 void tickClock(double dt) { simSec_ += dt; }
 float prayerClock() { return clockHour(); }
@@ -890,6 +1056,13 @@ void update(double dt, const Input& in)
 {
     clock_ += (float)dt;
     mouse_ = in;
+    // during the congregation you are part of it: after a few seconds of the whole hall, the view
+    // moves into the 3rd row; when the prayer is over it comes back to the hall
+    float tIn = 0, local = 0;
+    const Timeline T = currentTimeline(tIn);
+    const Phase ph = phaseAt(T, tIn, local);
+    const bool inRow = ph == Phase::Congregation && std::min((double)local, simSec_ - enteredSim_) >= ROW_VIEW_AFTER;
+    rowBlend_ += ((inRow ? 1.0f : 0.0f) - rowBlend_) * std::min(1.0f, (float)dt * 2.0f);
 }
 
 void draw(float)
@@ -900,6 +1073,13 @@ void draw(float)
     gfx::tintColor = mix(gfx::tintColor, rgb(1.0f, 0.96f, 0.88f), 0.65f);
     drawHall(clock_);
     drawPeople(clock_);
+    if (rowBlend_ > 0.01f)                                               // cross-fade into your view from the 3rd row
+    {
+        boxes.clear();
+        gfx::alphaMul = rowBlend_;
+        drawRowView(clock_);
+        gfx::alphaMul = 1.0f;
+    }
     gfx::tintColor = oldTint;
 }
 
@@ -912,7 +1092,8 @@ void drawOverlay()
     {
         const char* title = men ? "THE MOSQUE  -  MEN'S PRAYER HALL" : "THE MOSQUE  -  WOMEN'S PRAYER HALL";
         char sub[200];
-        std::snprintf(sub, sizeof(sub), "%s   -   facing the qibla (west, left)", phaseLine.c_str());
+        if (rowBlend_ > 0.5f) std::snprintf(sub, sizeof(sub), "You are praying in the 3rd row   -   %s", phaseLine.c_str());
+        else std::snprintf(sub, sizeof(sub), "%s   -   facing the qibla (west, left)", phaseLine.c_str());
         const float w = std::max(ui::textWidth(title, 0.0080f), ui::textWidth(sub, 0.0052f)) * 0.5f + 0.06f;
         setColor(rgb(0.05f, 0.18f, 0.14f, 0.78f)); rect(-w, 0.72f, w, 0.96f);
         setColor(rgb(0.88f, 0.70f, 0.28f)); rect(-w, 0.72f, w, 0.728f);
@@ -943,7 +1124,7 @@ void drawOverlay()
             ui::drawText(x0 + 0.025f, y0 + 0.022f, px, rgb(1, 1, 1), hit);
         }
     }
-    ui::drawText(0, -0.965f, 0.0044f, rgb(1, 1, 1, 0.8f), "Point at someone to see what they are doing   -   MAP or Esc: back to the village", true);
+    ui::drawText(0, -0.965f, 0.0044f, rgb(1, 1, 1, 0.8f), rowBlend_ > 0.5f ? "MAP or Esc: back to the village" : "Point at someone to see what they are doing   -   MAP or Esc: back to the village", true);
     gfx::useTint = old;
 }
 

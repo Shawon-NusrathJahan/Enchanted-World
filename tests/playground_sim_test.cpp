@@ -140,6 +140,21 @@ int main()
     IN.down = false; IN.released = true; step(1); IN = Input();
     CHECK(queue(Ride::Swing).size() == qlen && queue(Ride::Swing).back() == qid, "clicking without moving leaves the queue unchanged");
 
+    std::printf("== 10b. a safe push earns +1, a pushed ride that ends safely earns +3 ==\n");
+    clean(); game::init();
+    testSendKid(4, Ride::Swing);
+    for (int i = 0; i < 600 && !riding(4); i++) step(1);
+    {
+        const int seatS = findKid(4)->seat, s0s = game::scoreAt(game::Where::Playground);
+        testPushSwing(seatS);
+        secs(SAFE_PUSH_WINDOW + 3.0f);                           // the push is judged (+1) and reported in the next batch
+        const int s1s = game::scoreAt(game::Where::Playground);
+        CHECK(s1s - s0s >= SCORE_SAFE_PUSH, "one push without a fall gives +1");
+        for (int i = 0; i < 60 * 40 && riding(4); i++) step(1);
+        secs(6.0f);
+        const int s2s = game::scoreAt(game::Where::Playground);
+        CHECK(s2s - s1s >= SCORE_SAFE_SWING, "the pushed ride ended safely: +3 (plus the happy-ride points)");
+    }
     std::printf("== 11. consequence: pushed too high -> falls, hurt, sent to the hospital ==\n");
     clean(); game::init();
     testSetMat(-1.0f, 0.5f);                                 // mat far away

@@ -5,7 +5,7 @@ CSE-4742 Computer Graphics Lab · C++17 · OpenGL 2.1 (immediate mode) · GLFW +
 This file maps every computer-graphics algorithm in the project to the code that uses it: **what** it is, **where** it is, and **why** it is there.
 Use it as the source for the report.
 
-- **Part A – 2D** (sections 1–8): the garden, playground, station, hospital, the 2D village hub and the original 2D film (key `M`). Reusable 2D maths is in `src/cgmath.h`.
+- **Part A – 2D** (sections 1–8): the title and opening film, the 2D village hub, the garden, playground, station, hospital and mosque. Reusable 2D maths is in `src/cgmath.h`.
 - **Part B – 3D** (sections 9–18): the 3D village fair, the prize shelf and the 3D Lab (key `9`). Reusable 3D maths is in `src/cgmath3d.h`; the 3D renderer is `src/gfx3d.*`. (The opening film is 2D.)
 - Game-logic algorithms (A\*, Dijkstra, priority queues …) are listed separately in section 8; they support the scenes but are not graphics algorithms.
 
@@ -28,9 +28,9 @@ No graphics library beyond OpenGL itself is used: no GLU, no GLM, no image or fo
 | One shared world layout = navigation hub | `world.h`, `scenes.cpp` (`hubClick`) | The film's village is also the map: every place (`world::PLACES`) has one position, used to draw it AND to pick it with the mouse. Clicking an open place changes scene; others show an "under construction" pop-up (fade-in/out by its age). |
 | Fair rides (village) | `village.cpp` (`drawFerrisWheel`, `drawCarousel`, `drawChairSwing`) | Ferris wheel: spokes rotate, but each gondola is placed with the rotation and stays upright (it does not inherit the rotation). Carousel and chair swing: riders move on an ellipse (x = r cos a, depth = r sin a). They are drawn in two passes, back half then front half, which is a painter's order for a rotating ring. |
 | Sun path by time of day | `mountain.cpp` (`sunPos`) | The village view looks north, so the sun moves on an arc from the right (east, 06:00) over the top to the left (west, 18:00); the moon follows the same arc at night. The light shafts are re-aimed toward the valley. |
-| Composite 2D building: half-ellipse domes (triangle fans), crescents from two overlapping discs, arched windows | `village.cpp` (`drawMosque`) | The mosque: men's hall with the big dome, a separate women's hall with its own door and lattice windows, the mihrab apse on the west wall (qibla ≈ 277°), and a minaret. |
+| Composite 2D building: parametric **onion domes** r(u) = R·(1 + 0.25·sin(1.1πu))·cos(π/2·u^1.5) (lit and shaded halves, highlight strip), crescents from two overlapping discs, arched and jali windows | `village.cpp` (`drawMosque`, `onionDome`) | The mosque: the men's hall (west) with the big dome and the mihrab apse on the west wall (qibla), a dividing wall carrying the minaret, and the women's hall (east) with its own door behind a privacy screen, its own dome and lattice windows. |
 | Compass rose | `scenes.cpp` (`drawCompass`) | North up, east right, south down, west left in the village view. |
-| Additive light bulbs + stateless fireworks | `village.cpp` (`bulb`, fireworks) | In the evening, ride bulbs get additive glows. Each firework's rockets and sparks are a closed-form function of time (launch, burst radius ∝ √t, gravity sag), so no particle state is stored. |
+| Additive light bulbs + stateless fireworks | `village.cpp` (`bulb`, fireworks) | In the evening, ride bulbs get additive glows. Four rockets launch from inside the fairground ellipse: high ones burst as round shells (vertical bloom, sparks sag under gravity), low ones as flat rings lying on the ground plane (vertical ratio 0.32). Every spark is a closed-form function of time (launch, burst radius ∝ √t, gravity sag), so no particle state is stored. |
 | Hierarchical transforms (push/pop matrix) | `garden.cpp` (windmill sails, butterflies, gardener), `playground.cpp` (swing pendulum, see-saw) | Child parts rotate about their parent's pivot. |
 
 ## 2. Curves and animation
@@ -41,8 +41,10 @@ No graphics library beyond OpenGL itself is used: no GLU, no GLM, no image or fo
 | Smootherstep easing (6t⁵ − 15t⁴ + 10t³) | `animation.cpp` | C²-continuous fades and transitions (title fade, cross-fades, garden blend). |
 | Two clocks: film clock + ambient clock | `animation.cpp` | The camera follows the film clock, which stops at the village until the user clicks. Water, people, smoke and the train follow an always-running clock, so the paused village stays alive. |
 | Monotone zoom path | `mountain.cpp` (`buildKeys`) | The camera's log-zoom only ever increases (no zoom-out before the reveal). The village frame keeps the last peak's zoom and tilts down onto the plateau. |
-| 2D forward kinematics + keyframe animation of salah | `mosque.cpp` (`drawPerson`, `salahPose`) | Each worshipper is a joint hierarchy (hip → thigh → shin → foot, hip → torso → arm → forearm, torso → head). Every position of the prayer (standing, bowing, prostrating, sitting) is a set of joint angles; the congregation moves between them with smoothstep-blended angles, each follower a little behind the imam. |
-| Bilinear wall mapping | `mosque.cpp` (`wallMap`) | The mihrab arch and the lattice screen are drawn flat in (u, v) and mapped onto the side wall seen in perspective. |
+| 2D forward kinematics + keyframe animation of salah | `mosque.cpp` (`drawPerson`, `seqPose`) | Each worshipper is a joint hierarchy (hip → thigh → shin → foot, hip → torso → arm → forearm, torso → head). Every position of the prayer (standing, bowing, prostrating, sitting, salam) is a set of joint angles; the congregation moves between them in 0.9 s with smoothstep-blended angles, each follower a little behind the imam. |
+| Procedurally built keyframe list fitted to a duration | `mosque.cpp` (`buildSalah`, `fitSalah`, `congregationLength`) | `buildSalah(n)` writes the exact steps of n rak'ahs (first tashahhud after rak'ah 2, final tashahhud and two salams at the end). `fitSalah` stretches only the hold times to the target length (2.5 min per rak'ah): 70% of the extra time to standing (rak'ahs 1–2 weighted 1.5×), 20% to the tashahhud (final one 2×), 10% to the rest. The order never changes, so the prayer is never random. |
+| A second viewpoint of the same animation + alpha cross-fade | `mosque.cpp` (`drawRowView`, `drawFromBehind`, `rowBlend_`, `gfx::alphaMul`) | When you join a congregation, the side view of the hall fades into the view from the 3rd row. The same skeleton poses are drawn from behind (legs or soles, upright or rounded shaded back, back of the head), rows are scaled by depth (near rows large, the imam small), and the two views are blended with a global alpha factor. |
+| Bilinear wall mapping | `mosque.cpp` (`wallMap`) | The qibla wall's details (the mihrab arch, its lamp and tiles in the men's hall; the tiled arch panel and the speaker in the women's hall) are drawn flat in (u, v) and mapped onto the side wall seen in perspective. |
 | easeOutBack | `font.cpp` (`drawLogo`) | Per-letter "pop" entrance of the title logo. |
 | Quadratic / cubic Bézier curves | `cgmath.h`; `font.cpp` (logo flourishes); `game.cpp` + `game_hud.cpp` (flying "+N" score tokens); `mountain.cpp`, `garden.cpp` (water ribbons) | Curved shapes and motion paths. |
 | Arc-length re-parameterisation (`cg::ArcLength`) | `mountain.cpp` (mountain cascade, stream, ledge waterfall) | Converts a curve parameter to distance, so water streaks flow at constant speed along the Bézier ribbon. The water course is continuous: cascade → stream → waterfall → pond → river off the bottom edge. |
@@ -111,7 +113,7 @@ No graphics library beyond OpenGL itself is used: no GLU, no GLM, no image or fo
 
 ## 8. Supporting algorithms (game logic)
 
-Time-of-day crowds (`fair::villageCrowd`, `fair::fairCrowd`: streets empty 22:00–05:00, the fair empty 02:00–05:00) · A* on a waypoint graph (`pathfind.h`, gardener: door → gate → paths → bridge → far bank) · Dijkstra on the station walkway graph (passengers re-route when the bridge or crossing closes) · priority queue with ageing (hospital triage) · greedy interval partitioning (platform planning) · FIFO queues (rides, doors) · finite-state machines (ambulances, signals, children, trains) · Poisson arrivals (station passengers).
+Time-of-day crowds (`fair::villageCrowd`, `fair::fairCrowd`: streets empty 22:00–05:00, the fair empty 02:00–05:00) · A* on a waypoint graph (`pathfind.h`, gardener: door → gate → paths → bridge → far bank) · Dijkstra on the station walkway graph (passengers re-route when the bridge or crossing closes) · priority queue with ageing (hospital triage) · greedy interval partitioning (platform planning) · FIFO queues (rides, doors) · finite-state machines (ambulances, signals, children, trains, the mosque prayer timeline Free → Before → Iqamah → Congregation → Dhikr → Disperse → After) · fixed-time events on a moving clock with a global lock (congregation times lock every place but the mosque and empty the village) · delayed reward check (a swing push scores only if no fall follows within 3 s) · Poisson arrivals (station passengers).
 
 
 ---
@@ -182,7 +184,7 @@ How to see each one: the **Village Fair** (click it in the village hub), the **p
 | Algorithm | Where | What it does and why |
 |---|---|---|
 | Polygon meshes with indexed triangles and per-vertex normals | `g3d::Mesh` | The common model format; compiled into display lists. |
-| Characters from surfaces of revolution + ellipsoids (non-uniform scaling of a sphere) | `fair_models.cpp` (`drawVillager`, `buildCharacterMeshes`) | Robes, panjabi, kameez, lungi, sari skirt, torso and capsule limbs are lathe profiles; heads, faces, hijab, beard, ghutra and caps are scaled spheres, tori and cylinders. Eleven outfits from Bangladeshi, Arab, Omani, South-Asian and Western Muslim dress. |
+| Characters from surfaces of revolution + ellipsoids (non-uniform scaling of a sphere) | `fair_models.cpp` (`drawVillager`, `buildCharacterMeshes`) | Robes, panjabi, kameez, lungi, sari skirt, torso and capsule limbs are lathe profiles; heads, faces, hijab, beard, ghutra and caps are scaled spheres, tori and cylinders. Thirteen outfits from Bangladeshi, Pakistani, Arab, Omani, Palestinian and Western Muslim dress (two of them for children), and the player's own long pink gown with a matching hijab. |
 | Surfaces of revolution (lathe): a 2D profile (r, y) swept around the y axis | `g3d::meshLathe`; cylinders, cones, spheres, helter-skelter tower, fountain basins, Lab plaza | One routine builds every round object; normals come from the 2D profile normal rotated about the axis. |
 | Torus (parametric surface) | `g3d::meshTorus`; Ferris wheel rims, rings in ring toss, unicycle wheel | |
 | Helix ribbon (swept surface) | `fair_models.cpp` (helter-skelter slide), `lab3d.cpp` | x = r cos a, y falls linearly, z = r sin a; inner and outer edge make a strip. The rider's camera follows the same helix (with its tangent as the view direction). |
@@ -206,7 +208,7 @@ How to see each one: the **Village Fair** (click it in the village hub), the **p
 | Algorithm | Where | What it does and why |
 |---|---|---|
 | Fountain: emitter + explicit Euler integration with gravity + lifetime + collision with the water surfaces | `fair_models.cpp` (`updateFountain`, `drawFountain`) | About 900 drops per second from a centre jet and 8 arcing jets; drawn as short streaks along their velocity (motion blur). |
-| Fireworks: burst emitter, gravity, air drag, additive point sprites | `fair3d.cpp` (`updateSparks`) | At night a shell bursts above the circus every few seconds. |
+| Fireworks: burst emitter, gravity, air drag, additive point sprites | `fair3d.cpp` (`updateSparks`) | From 19:00 to 01:00 a rocket bursts every 2.8 s, always well inside the fence: high round shells (140 sparks, every direction) or low flat rings. |
 | Balloon pop bursts | `fair3d.cpp` (`popSparks`) | The darts game. |
 
 ## 17. Picking, collision and physics in 3D

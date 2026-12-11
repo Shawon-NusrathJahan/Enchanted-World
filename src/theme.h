@@ -50,7 +50,7 @@ const Params& cur();
 const char* modeName(Mode m);
 float       localHour();             // 0..24 (real clock unless overridden)
 void        setOverrideHour(float h);   // h < 0 = use the real clock
-void        cycleOverride();            // test aid: T key (steps through the six times of day)
+void        cycleOverride();            // test aid: T key (the six times of day and the five congregations)
 bool        isOverridden();
 
 gfx::Color  skyColor(const gfx::Color& original, float y);   // themed sky colour at height y

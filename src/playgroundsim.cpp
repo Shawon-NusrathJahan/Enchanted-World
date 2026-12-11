@@ -49,7 +49,7 @@ std::deque<Sample>    ballTrail;               // recent cursor samples while ho
 float                 simT = 0;
 int                   ssPend = -1;             // pressed on a see-saw child: swipe UP = fling, plain click = push
 float                 ssPX = 0, ssPY = 0;
-int                   funRides = 0, funPushes = 0;
+int                   funRides = 0, funPushes = 0, safeRides = 0;
 float                 funT = 0;
 
 const std::deque<int> EMPTY_Q;
@@ -334,6 +334,7 @@ void updateSwings(float dt)
                 startFall(*r, x, y + 0.02f, vx + (s.theta > 0 ? 0.25f : -0.25f), vy + 0.30f, GROUND_Y - 0.06f, "fell off the swing");
                 popup(x, y + 0.30f, 1, "HE LET GO!");
                 s.rider = -1; s.warned = false;
+                s.pendingPushes = 0; s.pendingT = 0; s.pushedThisRide = false;   // pushes that caused a fall earn nothing
                 r = nullptr;
             }
         }
@@ -345,6 +346,11 @@ void updateSwings(float dt)
             r->mood = std::max(0.0f, r->mood - 0.3f);
         }
         s.rewardCd = std::max(0.0f, s.rewardCd - dt);
+        if (s.pendingPushes > 0 && r)                                      // no fall since your pushes: they were safe
+        {
+            s.pendingT -= dt;
+            if (s.pendingT <= 0.0f) { funPushes += s.pendingPushes; s.pendingPushes = 0; }
+        }
         s.pushT = std::max(0.0f, s.pushT - dt);
         const float deg = ampOf(s) * 57.2958f;
         s.maxAmp = std::max(s.maxAmp, deg);
@@ -356,6 +362,9 @@ void updateSwings(float dt)
             swingSeatPos(i, x, y);
             r->x = x; r->y = GROUND_Y - 0.06f;
             r->rides++; st.rides[0]++; funRides++; cheer(*r, 0.2f);
+            funPushes += s.pendingPushes; s.pendingPushes = 0;
+            if (s.pushedThisRide) { safeRides++; popup(x, y + 0.32f, 0, "SAFE RIDE! +%d", SCORE_SAFE_SWING); }
+            s.pushedThisRide = false;
             say(2, "KID #%d LEAVES SWING %d AFTER %.0fS (ROUND ROBIN)", r->id, i + 1, RIDE_TIME);
             becomeFree(*r, Ride::Swing);
             s.rider = -1; s.warned = false;
@@ -926,7 +935,7 @@ void reset()
     for (Swing& s : sw) s = Swing();
     ss = Seesaw(); bl = Ball(); st = Stats();
     dragId = -1; pendId = -1; ssPend = -1; frozen = false; seesawRest = 0; seesawWait = 0;
-    mat_ = Mat(); waxT = 0; matDrag = 0; ballPend = 0; ballTrail.clear(); simT = 0; funRides = funPushes = 0; funT = 0;
+    mat_ = Mat(); waxT = 0; matDrag = 0; ballPend = 0; ballTrail.clear(); simT = 0; funRides = funPushes = safeRides = 0; funT = 0;
 
     for (int i = 0; i < KIDS; i++)
     {
@@ -982,10 +991,10 @@ void update(double dtIn, const Input& in)
     if (funT > 5.0f)
     {
         funT = 0.0f;
-        const int n = funRides + funPushes;
-        if (n > 0) game::add(game::Where::Playground, SCORE_RIDE * funRides + funPushes,
-                             funRides ? "Children enjoyed %d happy rides" : "Great pushing - the children loved it", funRides ? funRides : funPushes);
-        funRides = funPushes = 0;
+        if (funRides > 0) game::add(game::Where::Playground, SCORE_RIDE * funRides, "Children enjoyed %d happy rides", funRides);
+        if (funPushes > 0) game::add(game::Where::Playground, SCORE_SAFE_PUSH * funPushes, funPushes == 1 ? "A safe push - the child held on" : "%d safe pushes - the children held on", funPushes);
+        if (safeRides > 0) game::add(game::Where::Playground, SCORE_SAFE_SWING * safeRides, safeRides == 1 ? "You pushed a swing ride and it ended safely" : "%d pushed swing rides ended safely", safeRides);
+        funRides = funPushes = safeRides = 0;
     }
     int playIndex = 0;
     for (Kid& k : kidsV) updateKid(k, dt, k.st == KState::Playing ? playIndex++ : 0);
@@ -1126,7 +1135,11 @@ void testPushSwing(int i)
     {
         const float a = ampOf(s);
         Kid* r = byId(s.rider);
-        if (a > 0.40f && a < SWING_DANGER_AMP && s.rewardCd <= 0.0f && r) { funPushes++; s.rewardCd = 1.2f; cheer(*r, 0.08f); }
+        if (r)                                                             // judged after SAFE_PUSH_WINDOW: no fall = +1
+        {
+            s.pendingPushes++; s.pendingT = SAFE_PUSH_WINDOW; s.pushedThisRide = true;
+            if (a > 0.40f && a < SWING_DANGER_AMP) cheer(*r, 0.08f);
+        }
     }
     float x, y; swingSeatPos(i, x, y);
     popup(x, y + 0.32f, 2, "PUSH! AMPLITUDE %.0f DEG", ampOf(s) * 57.2958f);

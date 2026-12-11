@@ -3,7 +3,7 @@
 **Course:** CSE-4742 Computer Graphics Lab, IIUC
 **Language and libraries:** C++17, OpenGL 2.1 (fixed function, immediate mode), GLFW 3, GLEW. No other libraries: no GLU, no GLM, no image loader, no font loader.
 **Executable:** `EnchantedWorld` (`EnchantedWorld.exe` on Windows)
-**Size:** about 23,000 lines in 56 source files, 6 headless test programs, 1 Python tool
+**Size:** about 23,000 lines: 55 source files in `src/` (about 22,000 lines), 6 headless test programs (about 1,100 lines), 1 Python tool
 
 This document describes the finished project as it is in the repository. It is meant as a complete reference: to come back to the project later, to hand it to a team member, to write the report, or to give an AI assistant the context for further work.
 
@@ -95,6 +95,8 @@ cmake --build build
 
 Always build into `build/`. Running `cmake .` inside the project folder creates `CMakeCache.txt`, `CMakeFiles/`, `build.ninja` and `cmake_install.cmake` next to the sources (see section 27).
 
+**"cc1plus.exe: out of memory":** this is not a code error. Ninja compiles several files at the same time, and the PC ran out of RAM (it happens after `cmake -S . -B build`, when all 25 files are rebuilt). Close other programs and build with fewer jobs: `cmake --build build -j 2` (or `-j 1`).
+
 ### 2.3 Tests
 
 ```bash
@@ -113,12 +115,12 @@ Real-clock synchronisation is the default. Three ways to show another time:
 | Method | How | Rebuild? | Back to the real clock |
 |---|---|---|---|
 | Command line (best for demos) | `./build/EnchantedWorld.exe --hour 21.5` | No | run without `--hour` |
-| T key while running | each press: early morning → midday → noon → evening → night → deep night → real clock | No | keep pressing T |
+| T key while running | each press, in clock order: deep night (2) → **Fajr** → early morning (7) → midday (11) → **Dhuhr** → noon (14) → **Asr** → evening (17.5) → **Maghrib** → **Isha** → night (21.5) → real clock. A prayer stop lands 12 s before that congregation, so it starts almost at once. | No | keep pressing T |
 | Hard-coded | `src/theme.h`: `constexpr float DEMO_HOUR = -1.0f;` set to an hour | Yes (`cmake --build build`) | set it back to `-1` |
 
 Suggested hours: `7` early morning, `11` midday, `14` noon, `17.5` evening, `21.5` night, `2` deep night. While a fixed time is used, the clock label at the bottom left shows **(TEST)**. The game clock keeps moving forward from the fixed time, so the prayer times still arrive.
 
-To show a mosque congregation at once, press **J** anywhere, or start with `--hour 13.48` and wait about one minute for Dhuhr.
+To show a mosque congregation at once, press **T** until a prayer stop (for example Dhuhr), or press **J** anywhere, or start with `--hour 13.48` and wait about one minute for Dhuhr.
 
 ---
 
@@ -143,7 +145,7 @@ src/                   all source code
 | `animation.h/.cpp` | 67 / 176 | The film clock: phases, timeline constants, `AnimState`, pause/seek/jump, the village wait, smootherstep. |
 | `scenes.h/.cpp` | 34 / 338 | Which scene is on screen; village-hub clicks; congregation lock; Settings panel; mosque side pop-up; compass; toasts; corner buttons; clock label. |
 | `world.h` | 74 | The one shared world layout: plateau coordinates of water, places and the visitable flag; aerial depth scale; stream and river curves. |
-| `theme.h/.cpp` | 62 / 205 | Time of day from the device clock: six modes, colour parameters, blending, test override, `DEMO_HOUR`, stars, moon and Milky Way. |
+| `theme.h/.cpp` | 62 / 209 | Time of day from the device clock: six modes, colour parameters, blending, test override (T-key cycle with prayer stops), `DEMO_HOUR`, stars, moon and Milky Way. |
 | `gfx.h` | 451 | Header-only 2D drawing helpers: colours, time-of-day tint, shapes, gradients, glows, ridges, trees, clouds, birds, view culling statistics. |
 | `cgmath.h` | 293 | 2D graphics maths: `Mat3`, Bézier, Hermite, Kochanek–Bartels, arc length, midpoint displacement, value noise and fBm, Cohen–Sutherland, Sutherland–Hodgman, point-in-polygon, collisions, hash. |
 | `cgmath3d.h` | 417 | 3D graphics maths: `V3`, `Mat4`, perspective, orthographic, lookAt, planar shadow, frustum, rays, diamond-square, bilinear, Catmull–Rom 3D, plane reflection, conical pendulum. |
@@ -152,11 +154,11 @@ src/                   all source code
 | `ui.h/.cpp` | 39 / 142 | Mouse state, text helpers, round corner buttons (Restart, Map, Prizes, Settings). |
 | `game.h/.cpp`, `game_hud.cpp` | 80 / 143 / 203 | The game session: Total and per-scene scores, event feed, flying "+N" tokens, injured-child queue between playground and hospital, starting bank, player gender. |
 | `mountain.h/.cpp` | 10 / 947 | The opening film: title, fractal mountains, camera spline, parting ranges, waterfalls, plateau, sun/moon arc, picking on the plateau. |
-| `village.h/.cpp` | 32 / 1518 | The 2D village: buildings, roads, people, fair rides, the mosque building, fireworks, worshippers, hover labels, place vignettes. |
+| `village.h/.cpp` | 32 / 1523 | The 2D village: buildings, roads, people, fair rides, the mosque building, fireworks, worshippers, hover labels, place vignettes. |
 | `garden.h/.cpp` | 13 / 1031 | Garden drawing (lake, bridge, cottage, flowers, gardener, butterflies, windmill, stencil reflections). |
 | `gardensim.h/.cpp` | 145 / 995 | Garden simulation (flowers, gardener FSM, EDF scheduler, A*, butterflies, ripples, wind). |
 | `playground.h/.cpp` | 16 / 711 | Playground drawing and HUD. |
-| `playgroundsim.h/.cpp`, `playground_config.h` | 190 / 1189 / 85 | Playground physics and scheduling; tunable numbers. |
+| `playgroundsim.h/.cpp`, `playground_config.h` | 193 / 1202 / 88 | Playground physics and scheduling; tunable numbers. |
 | `station.h/.cpp` | 16 / 826 | Station drawing, departure board, dispatcher panel. |
 | `stationsim.h/.cpp`, `station_config.h` | 199 / 1209 / 51 | Station simulation; tunable numbers. |
 | `hospital.h/.cpp` | 16 / 921 | Hospital drawing (outside street and inside rooms). |
@@ -166,14 +168,14 @@ src/                   all source code
 | `fair_models.h/.cpp` | 101 / 1559 | Every 3D model of the fair (rides, stalls, circus, mirror hall, fountain, terrain, villagers and their outfits, prizes, shelf). |
 | `fair3d.h/.cpp` | 44 / 1422 | The 3D fair: walking, cameras, picking, rides, shows, games, crowd, fireworks, mirrors, ticket booth, overlays, prize shelf viewport. |
 | `lab3d.h/.cpp` | 24 / 374 | The 3D Lab test stage (key 9). |
-| `mosque.h/.cpp` | 45 / 950 | The mosque scene: halls, prayer timeline, congregation, individual prayers, Quran reading, the prayer clock, the village lock API. |
+| `mosque.h/.cpp` | 45 / 1131 | The mosque scene: halls, prayer timeline, congregation, individual prayers, Quran reading, the 3rd-row view (back-view figures), the prayer clock, the village lock API. |
 
 ### 3.2 `tests/`
 
 | File | What it tests |
 |---|---|
 | `garden_sim_test.cpp` | Gardener state machine, watering cycles, carrying and dropping (house, door stone, lake, bridge), bridge route, gate, windmill click. |
-| `playground_sim_test.cpp` | Pendulum period and energy, see-saw lever law, inclined plane, bounce restitution, falls, safety mat, injured child to hospital and back, scoring. |
+| `playground_sim_test.cpp` | Pendulum period and energy, see-saw lever law, inclined plane, bounce restitution, falls, safety mat, injured child to hospital and back, scoring (including the safe-push and safe-ride points). |
 | `station_sim_test.cpp` | Interval-partitioning platform plan, interlocking, stopping distance, Dijkstra re-routing, boarding, HOLD / DEPART NOW, dragging against red signals. |
 | `hospital_sim_test.cpp` | Triage priority with ageing, room rules, cooldown, auto-triage, ambulances, admission threshold, shared Total vs scene scores. |
 | `math3d_test.cpp` | Inverse matrices, lookAt, near/far mapping, frustum culling, picking rays, planar shadow, diamond-square. |
@@ -294,11 +296,11 @@ Each mode is a `theme::Params` set: `tint`, `skyTop`, `skyHorizon`, `skyBlend`, 
 
 - **Village streets** (`villageCrowd`): 0 from 22:00 to 05:00 (everyone at home), rising 05:00–08:00, full by day, fading 18:00–22:00.
 - **Fair** (`fairCrowd`): 0 from 02:00 to 05:00, a few in the early morning, busier through the day, full from late afternoon to midnight, then fading 00:30–02:00.
-- **During a mosque congregation** both are forced to 0 (section 15.7).
+- **During a mosque congregation** both are forced to 0, and the band, the detective and the postman are hidden too (section 15.7).
 
 ### 6.3 Override and demo time
 
-- `theme::setOverrideHour(h)` is used by `--hour` and by the T key (`cycleOverride` steps through 7, 11, 14, 17.5, 21.5, 2 and back to the real clock).
+- `theme::setOverrideHour(h)` is used by `--hour`. The T key calls `cycleOverride`, which steps in clock order through 2, Fajr − 12 s, 7, 11, Dhuhr − 12 s, 14, Asr − 12 s, 17.5, Maghrib − 12 s, Isha − 12 s, 21.5 and back to the real clock (the prayer stops use the `JAMAAH_*` constants from `mosque.h`).
 - `theme::DEMO_HOUR` (compile-time) fixes the time when ≥ 0.
 - `theme::isOverridden()` tells whether a test hour is active. The clock label shows "(TEST)".
 - **Prayer clock** (`mosque::prayerClock()`): with the real clock it equals the real time. With a fixed hour it starts at that hour and moves on with game time, so prayer times arrive during a demo. The clock label at the bottom left shows this clock.
@@ -431,12 +433,13 @@ The logo text is rasterised by the program's own font engine. Each letter pops i
   - Low rockets burst just above the fair as a **flat ring** (ratio 0.32, horizontal bloom lying on the ground plane).
   - Stateless: every spark is a closed-form function of time.
 - **Compass rose** at the bottom right (N up, E right, S down, W left).
+- **During a congregation** (`peopleAway`): nobody is drawn outside (walkers, cart, station people, children, fair visitors, the band and its music notes, the detective, the postman), the Ferris wheel, carousel and chair swing stand still and empty (their animation time is 0), and no fireworks go off. Only the outdoor rows of worshippers are drawn (section 9.3).
 
 ### 9.2 Interaction
 
 - **Hover:** a highlight ellipse under the place and a label with its name and status (`villageHover` + `spots()`).
 - **Click:** `scenes::hubClick(name)`:
-  - **During a congregation**, anything except the mosque shows "*It is Dhuhr congregation time – only the mosque is open (m:ss left)*".
+  - **During a congregation**, anything except the mosque shows "*It is Dhuhr congregation time – only the mosque is open (m:ss left)*". The hover label says "closed: congregation time".
   - Places not built yet show the "under construction" toast.
   - **The Garden** continues the film (zoom into the cottage).
   - **Playground, Railway Station, Hospital** switch scene (the hospital opens outside).
@@ -534,7 +537,10 @@ Each flower has water, growth and health, with its own thirst rate, growth rate 
 
 ### 11.3 Interactions
 
-- **Swings:** click a swing to push it; three quick pushes make the child fall.
+- **Swings:** click a swing to push it; three quick pushes make the child fall (−15).
+  - **Safe pushes:** every push starts a 3 s check (`SAFE_PUSH_WINDOW`). If the child has not fallen by then, the push earns **+1** (`SCORE_SAFE_PUSH`).
+  - **Safe ride:** if a ride you pushed ends without a fall, it earns **+3** (`SCORE_SAFE_SWING`, popup "SAFE RIDE!").
+  - A fall cancels the pending pushes of that ride: pushes that caused a fall earn nothing.
 - **Slide:** click a child at the top of the slide and they slip off. Click the slide to wax it.
 - **See-saw:** swipe the mouse **up** on a child sitting on it and they are flung off; a plain click pushes that end down.
 - **Carrying children:** drag a child onto a ride. A carried child let go high in the air (above y −0.10, not on a ride) falls.
@@ -818,6 +824,7 @@ for each rak'ah r = 1..n:
     if r == n:            final Tashahhud, Salam right, Salam left ("As-salamu alaikum wa rahmatullah")
 ```
 
+- **The congregation is never random:** the order of the steps is fixed by `buildSalah`, and only the hold times are stretched by `fitSalah` (section 15.5).
 - **Moving between positions:** each move takes 0.9 s with smoothstep-blended joint angles.
 - **Following the imam:** followers move 0.25–0.55 s after the imam (`lag`).
 - **Imam's words:** shown in a speech bubble for about 1.4 s after each move, above the imam in the men's hall and from the speaker in the women's hall.
@@ -827,14 +834,15 @@ for each rak'ah r = 1..n:
 
 | Prayer | Window (game hours) | Congregation starts (`JAMAAH_*`) | Fard rak'ahs | Congregation length | Sunnah before / after |
 |---|---|---|---|---|---|
-| Fajr | 04:30 – 09:00 | 05:30 | 2 | **2 min** | 2 / – |
-| Dhuhr | 09:00 – 15:30 | 13:30 | 4 | **5 min** | 4 / 2 |
-| Asr | 15:30 – 17:30 | 16:30 | 4 | **5 min** | – / – |
-| Maghrib | 17:30 – 19:00 | 17:45 | 3 | **3 min** | – / 2 |
-| Isha | 19:00 – 24:00 | 20:00 | 4 | **5 min** | – / 2 |
+| Fajr | 04:30 – 09:00 | 05:30 | 2 | **5 min** | 2 / – |
+| Dhuhr | 09:00 – 15:30 | 13:30 | 4 | **10 min** | 4 / 2 |
+| Asr | 15:30 – 17:30 | 16:30 | 4 | **10 min** | – / – |
+| Maghrib | 17:30 – 19:00 | 17:45 | 3 | **7.5 min** | – / 2 |
+| Isha | 19:00 – 24:00 | 20:00 | 4 | **10 min** | – / 2 |
 | Tahajjud | 00:00 – 04:30 | none | – | – | voluntary prayer alone |
 
-- **Fitting the length:** `fitSalah` stretches the key list to the exact length without changing the order of the steps. 70% of the extra time goes to the standing recitation (weighted 1.5× in rak'ahs 1–2), 20% to the tashahhud, and 10% spread over the other positions.
+- **Length:** `congregationLength(rakahs) = rakahs × 150 s` (2.5 min per rak'ah), so the longest congregation is 10 minutes.
+- **Fitting the length:** `fitSalah` stretches the key list to the exact length without changing the order of the steps. 70% of the extra time goes to the standing recitation (weighted 1.5× in rak'ahs 1–2), 20% to the tashahhud (the final tashahhud weighted 2×, so it is twice as long as the first), and 10% spread over the other positions.
 - **Individual prayers** (sunnah, nafl, Tahajjud) use the same order with shorter holds. Nafl is randomly **2 or 4 rak'ahs** per person and per cycle.
 
 ### 15.6 The timeline of each prayer (a small state machine)
@@ -846,7 +854,7 @@ for each rak'ah r = 1..n:
 | Free | far from the congregation | Quran reading, the teacher and child, tasbih, nafl prayers in loops. The two "leavers" are not in the mosque. Subtitle: "Dhuhr time: the congregation is at 13:30 – Quran reading, nafl and dhikr until then". |
 | Before | from `before` seconds before the iqamah (≥ 16 s, enough for the sunnah before) | The two leavers **walk in through the door**; the sunnah before (if any) is prayed individually; others read or do dhikr. |
 | Iqamah | 4 s before the start | Bubble "Qad qamatis-salah". **Everyone stops what they are doing** and walks into straight rows behind the imam. Nobody reads or prays sunnah. |
-| Congregation | `0 .. length` | Everyone, including the readers and the child, prays the fard behind the imam. |
+| Congregation | `0 .. length` | Everyone, including the readers and the child, prays the fard behind the imam. Nobody prays sunnah or reads the Quran. If you are in the hall, your view moves into the 3rd row (section 15.9). |
 | Dhikr | 6 s | Everyone sits in the rows: SubhanAllah, Alhamdulillah, Allahu Akbar. |
 | Disperse | 4 s | The two leavers **walk out of the door** and disappear; the rest walk back to their places ("Staying for the sunnah and the Quran"). |
 | After | ≥ 60 s | Sunnah after (if any), nafl, Quran reading, the teacher and child, tasbih. |
@@ -859,18 +867,34 @@ for each rak'ah r = 1..n:
 **While it is active:**
 - **Hub:** every place except the mosque refuses to open and shows the congregation message. Hover labels say "closed: congregation time".
 - **Countdown banner** at the top in every scene except the mosque: "*Dhuhr congregation (4 rak'ahs): the whole village is at the mosque – places reopen in 3:47*".
-- **Empty village:** no street walkers, horse cart, station people, school or playground children, fair visitors or fireworks. In the 3D fair the crowd is empty too.
+- **Empty village:** no street walkers, horse cart, station people, school or playground children, fair visitors, band, detective, postman or fireworks; the fair rides stand still and empty. In the 3D fair the crowd is empty too.
 - **Outdoor rows:** two rows of men pray outside on the men's forecourt in time with the imam (`mosque::jamaahPose()` gives standing / bowing / prostrating / sitting).
 
 **After it:** the moment the congregation ends, all places unlock.
 
-**J key:** `mosque::startJamaahNow()` starts the congregation of the current prayer at once (Dhuhr if it is the Tahajjud window). The forced congregation runs through its full timeline; the normal schedule resumes within 10 minutes.
+**T key:** the prayer stops of the T-key cycle (section 6.3) set the clock 12 s before a congregation, so the lock starts almost at once.
+
+**J key:** `mosque::startJamaahNow()` starts the congregation of the current prayer at once (Dhuhr if it is the Tahajjud window). The forced congregation runs through its full timeline; the normal schedule resumes afterwards.
 
 ### 15.8 The prayer clock
 
 - `mosque::tickClock(dt)` is called every frame from `scenes::updateLocation`, which accumulates game seconds.
 - `mosque::prayerClock()` gives the hour: the real time, or the fixed demo/test hour plus the game seconds since it was set.
 - The congregation times above are compared with this clock.
+
+### 15.9 Joining the congregation: the 3rd-row view
+
+If you are in a hall during the congregation, you become part of it.
+
+1. **Side view first:** for `ROW_VIEW_AFTER` = 8 s (counted from when you entered, or from the start of the prayer) you see the whole hall from the side, as usual.
+2. **Into the row:** the view then cross-fades (`rowBlend_`, about 0.5 s, drawn with `gfx::alphaMul`) into a view **from your place in the 3rd row**, facing the qibla wall (`drawRowView`):
+   - **Ahead:** the qibla wall with the mihrab and minbar (men's hall), or the tiled arch panel and the speaker (women's hall); side walls; the carpet with its row lines.
+   - **Imam** (men's hall only) in front, then **row 1** (7 people) and **row 2** (6 people), and **4 neighbours in your own row** at the sides, large and close; the edge of your prayer mat at the bottom.
+   - Everyone is seen **from behind** (`drawFromBehind`): legs, or the soles of the feet when sitting or prostrating; an upright torso when standing; a rounded, shaded back with a spine line when bowing or prostrating; the back of the head with a cap or khimar; the face edge turns on each salam.
+   - Each figure takes its pose from the same `seqPose` key list as the side view, with its own small lag, so the rows move together exactly like the hall.
+   - The imam's words still appear in a bubble (above the imam, or from the speaker).
+   - Subtitle: "You are praying in the 3rd row – …"; hover labels are switched off.
+3. **When the congregation ends** (dhikr), the view fades back to the side view of the hall.
 
 ---
 
@@ -903,8 +927,8 @@ Key **9** opens a test stage of the 3D foundation (not part of the story).
 | Button | Place | Action |
 |---|---|---|
 | Restart (circular arrow) | top left | Back to the title screen; the score is kept. |
-| Map | top right | Back to the village hub (hidden in the hub). |
-| Prizes (gift box, with a count) | next to Map (rightmost in the hub) | Opens or closes the prize shelf. |
+| Map | top right | Back to the village hub. Always shown; in the hub a click does nothing. |
+| Prizes (gift box, with a count) | left of Map | Opens or closes the prize shelf. |
 | Settings (gear) | left of the gift box | Opens Settings: **Woman / Man** (the selected one is green), Close. |
 
 All buttons show their name on hover. No buttons appear on the title screen; any click there starts the film.
@@ -935,7 +959,7 @@ All text (UI, HUD, labels, logo) is drawn by the project's own font engine (`fon
 | 0 – 5 | Jump to a film phase (0 = title, 1 opening, 2 reveal, 3 journey, 4 garden reveal, 5 living garden) |
 | ← / → | Skip the film −2 s / +2 s (in the fair: turn) |
 | 9 | 3D Lab |
-| T | Cycle the time of day (test), then back to the real clock |
+| T | Cycle the time of day and the prayer times in clock order (test), then back to the real clock |
 | J | Start the current prayer's congregation now (demo) |
 | = / keypad + | +100 points (test) |
 | O | View culling on/off (statistics in the window title) |
@@ -952,7 +976,7 @@ All text (UI, HUD, labels, logo) is drawn by the project's own font engine (`fon
 | Station | Click trains, signals, points, bridge, crossing, entrance; drag trains and passengers |
 | Hospital | Outside: drag people onto the building, click the door. Inside: drag patients into rooms, EXIT |
 | Fair | Drag to look, tap to use; the VIEW and ? buttons |
-| Mosque | Hover people, doors and walls for explanations |
+| Mosque | Hover people, doors and walls for explanations (during the congregation you join the 3rd row) |
 | 3D Lab | Drag to orbit; hover to pick |
 
 ### Fair keys
@@ -970,8 +994,9 @@ W A S D / arrow keys to walk and turn, Shift to run, V to change the view, Esc t
 | Hospital: sick person admitted / healthy person dragged in | +3 / −2 |
 | Hospital: patient released / playground child healed / emergency worsened | +2 / +5 / −1 |
 | Playground: your goal / children's goal / a child enjoyed a ride / healed child returns | +10 / +3 / +2 / +5 |
+| Playground: a swing push the child survives for 3 s / a swing ride you pushed ends safely | +1 / +3 |
 | Playground: mat catches a fall / super slide lands on the mat | +4 / +6 |
-| Playground: swing fall / slide crash or hard ball hit / ball bonk / see-saw bump | −15 / −12 / −6 / −4 |
+| Playground: swing fall (its pending pushes earn nothing) / slide crash or hard ball hit / ball bonk / see-saw bump | −15 / −12 / −6 / −4 |
 | Station: departure on time with everyone aboard / late with everyone aboard | +3 / +1 |
 | Station: per passenger left behind (max 4) / per passenger who could not get off (max 3) | −1 / −1 |
 | Station: you put a passenger on the right train / wrong train | +2 / −2 |
@@ -993,9 +1018,11 @@ W A S D / arrow keys to walk and turn, Shift to run, V to change the view, Esc t
 | Times of day (hours) | `theme.h`: `EARLY_MORNING_START`, `MIDDAY_START`, `NOON_START`, `EVENING_START`, `NIGHT_START`, `DEEP_NIGHT_START` |
 | Time-of-day colours | `theme.cpp`: `paramsFor` |
 | Fixed demo time | `theme.h`: `DEMO_HOUR` |
-| T-key hours | `theme.cpp`: `cycleOverride` (`HOURS[]`) |
+| T-key hours and prayer stops | `theme.cpp`: `cycleOverride` (`STOPS[]`) |
 | Congregation start times | `mosque.h`: `JAMAAH_FAJR`, `JAMAAH_DHUHR`, `JAMAAH_ASR`, `JAMAAH_MAGHRIB`, `JAMAAH_ISHA` |
-| Congregation lengths | `mosque.cpp`: `congregationLength` (2 / 3 / 5 min) |
+| Congregation lengths | `mosque.cpp`: `congregationLength` (150 s per rak'ah: 5 / 7.5 / 10 min) |
+| When the 3rd-row view starts | `mosque.cpp`: `ROW_VIEW_AFTER` (8 s) |
+| Safe-push and safe-ride points | `playground_config.h`: `SCORE_SAFE_PUSH`, `SCORE_SAFE_SWING`, `SAFE_PUSH_WINDOW` |
 | Prayer windows, rak'ahs, sunnah counts | `mosque.cpp`: `prayerOf` |
 | Iqamah, dhikr, dispersal durations | `mosque.cpp`: `IQAMAH`, `DHIKR`, `DISPERSE` |
 | Mosque people and their roles | `mosque.cpp`: `MEN[]` (positions, row slots, activities) |
@@ -1074,6 +1101,7 @@ This is the complete list, grouped as a computer-graphics course would group it.
 | Smoothstep / smootherstep / easeOutBack easing | `animation.cpp`, `font.cpp`, salah blending |
 | **2D forward kinematics skeletons** (joint angles → joint positions) | `mosque.cpp` (`drawPerson`) |
 | **Keyframe animation with angle blending and per-follower lag** | `mosque.cpp` (`seqPose`) |
+| **Second viewpoint of the same animation** (back view of each skeleton pose, rows scaled by depth) with an **alpha cross-fade** between the two views | `mosque.cpp` (`drawRowView`, `drawFromBehind`, `rowBlend_`) |
 | **Procedurally built key lists** (rak'ah structure) **fitted to a duration** | `mosque.cpp` (`buildSalah`, `fitSalah`) |
 | Walking stride animation (legs swing apart) | `mosque.cpp`, fair villagers |
 | Two clocks (film + ambient) | `animation.cpp` |
@@ -1266,18 +1294,11 @@ Built with `-DBUILD_TESTS=ON`. They are headless and link only the simulation fi
 
 ## 27. Known limitations and housekeeping notes
 
-1. **`CG_ALGORITHMS.md` is partly out of date.**
-   - It still mentions an "original 2D film (key M)"; there is no M key.
-   - It describes the old mosque (lattice screen, half-ellipse domes) and the old fireworks (over the circus, bursting anywhere).
-   - It lists eleven outfits; there are thirteen plus the player's gown.
-   - Section 22 of this document is the current catalogue.
+1. **`CG_ALGORITHMS.md`** is the algorithm-to-code map for the report; section 22 of this document is the same catalogue in short form.
 2. **Old comments:**
    - The header comment of `main.cpp` still says "Enchanted Garden" and "T: cycle day/afternoon/evening/night"; there are six modes.
    - The window title also says "Enchanted Garden".
-3. **CMake files committed by mistake:** `CMakeCache.txt`, `CMakeFiles/`, `build.ninja` and `cmake_install.cmake` in the project root come from running CMake in the source folder. They are currently staged in Git.
-   - Unstage them: `git rm -r --cached CMakeCache.txt CMakeFiles build.ninja cmake_install.cmake`
-   - Add `/CMakeCache.txt`, `/CMakeFiles/`, `/build.ninja`, `/cmake_install.cmake`, `.ninja_*` to `.gitignore`
-   - Always build into `build/`
+3. **Stray CMake files in the project root:** `CMakeCache.txt`, `CMakeFiles/`, `build.ninja` and `cmake_install.cmake` come from once running CMake in the source folder. They are no longer in Git and `.gitignore` ignores them, but they can still sit on disk. Delete them from the project root (not from `build/`) and always build into `build/`.
 4. **Prayer times are fixed** (`JAMAAH_*`), not astronomical. Prayer windows are simplified game windows (for example Dhuhr 09:00–15:30). Asr has no sunnah in this model; witr after Isha is not shown separately.
 5. **The prayer clock and the theme clock** are the same with the real clock. With a fixed test hour, the theme stays fixed (the look does not change), while the prayer clock and the clock label move on.
 6. **Women's prayer hall:** the women follow the imam through the speaker; there is no imam figure in their hall (by design).
@@ -1285,6 +1306,7 @@ Built with `-DBUILD_TESTS=ON`. They are headless and link only the simulation fi
 8. **The fair's 3D crowd** disappears instantly when a congregation starts while you are in the fair (no walking-out animation).
 9. **`villageMap()` and `drawPlaceVignette()`** in `village.cpp` are left over from an earlier world-map screen. Nothing calls them in the current navigation (the village itself is the map).
 10. **The score and all progress** last for one session; nothing is saved to disk.
+11. **The 3rd-row view** is a 2D projection drawn in code (back views of the same skeleton poses), not a second 3D scene.
 
 ---
 

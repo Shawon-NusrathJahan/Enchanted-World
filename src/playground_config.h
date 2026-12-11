@@ -67,6 +67,9 @@ constexpr int SCORE_SAVED  = 4;            // the safety mat caught a fall
 constexpr int SCORE_SUPER  = 6;            // a super-fast slide landed safely
 constexpr int SCORE_RETURN = 5;            // a healed child came back
 constexpr int SCORE_FALL   = -15;          // a child fell off a swing and got hurt
+constexpr int SCORE_SAFE_PUSH  = 1;        // you pushed a swing and the child did NOT fall (checked after SAFE_PUSH_WINDOW)
+constexpr int SCORE_SAFE_SWING = 3;        // a child you pushed finished the swing ride without falling
+constexpr float SAFE_PUSH_WINDOW = 3.0f;   // seconds after a push: no fall in this time = a safe push
 constexpr int SCORE_CRASH  = -12;          // a child flew off the slide / was hit hard by the ball
 constexpr int SCORE_BONK   = -6;           // ball hit a child, it cries
 constexpr int SCORE_BUMP   = -4;           // see-saw slammed into the ground

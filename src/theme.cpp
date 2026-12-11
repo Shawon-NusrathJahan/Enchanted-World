@@ -1,4 +1,5 @@
 #include "theme.h"
+#include "mosque.h"
 
 #include <cmath>
 #include <ctime>
@@ -105,15 +106,18 @@ bool          isOverridden() { return overrideHour >= 0.0f; }
 
 void setOverrideHour(float h) { overrideHour = h; sinceRead = 100.0; retarget(); }
 
-void cycleOverride()      // none -> early morning -> midday -> noon -> evening -> night -> deep night -> none
-{
-    static const float HOURS[MODE_COUNT] = {7.0f, 11.0f, 14.0f, 17.5f, 21.5f, 2.0f};
-    if (overrideHour < 0.0f) overrideHour = HOURS[0];
-    else
-    {
-        const int m = (int)modeForHour(overrideHour);
-        overrideHour = m + 1 < MODE_COUNT ? HOURS[m + 1] : -1.0f;
-    }
+// T key (test): steps through the six times of day AND the five congregations, in clock order.
+// A prayer stop lands 12 s before its congregation, so the iqamah and the prayer start at once.
+void cycleOverride()      // none -> deep night -> Fajr -> early morning -> midday -> Dhuhr -> noon -> Asr
+{                         //      -> evening -> Maghrib -> Isha -> night -> none (the real clock)
+    const float before = 12.0f / 3600.0f;
+    static const float STOPS[] = {2.0f, mosque::JAMAAH_FAJR - before, 7.0f, 11.0f, mosque::JAMAAH_DHUHR - before, 14.0f,
+                                  mosque::JAMAAH_ASR - before, 17.5f, mosque::JAMAAH_MAGHRIB - before, mosque::JAMAAH_ISHA - before, 21.5f};
+    static int next = 0;
+    const int n = (int)(sizeof(STOPS) / sizeof(STOPS[0]));
+    if (overrideHour < 0.0f) next = 0;
+    overrideHour = next < n ? STOPS[next] : -1.0f;
+    next = next < n ? next + 1 : 0;
     sinceRead = 100.0;
     retarget();
 }

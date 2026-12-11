@@ -315,9 +315,9 @@ void drawUI(const AnimState& s, double now)
 
     if (s.waiting) { gfx::useTint = true; return; }       // title screen: no buttons, any click starts the film
     if (ui::backButton()) restartFromBeginning(now);
-    if (!atVillageHub(s) && ui::mapButton()) goToVillage(now);         // MAP = back to the village hub
-    if (ui::inventoryButton((int)fair::prizes().size(), atVillageHub(s))) inventory::toggle();   // the prize shelf
-    if (ui::settingsButton(atVillageHub(s))) { settingsOpen = !settingsOpen; mosqueAsk = false; }   // man / woman
+    if (ui::mapButton() && !atVillageHub(s)) goToVillage(now);         // MAP = back to the village hub (always shown)
+    if (ui::inventoryButton((int)fair::prizes().size(), false)) inventory::toggle();   // the prize shelf
+    if (ui::settingsButton(false)) { settingsOpen = !settingsOpen; mosqueAsk = false; }   // man / woman
     drawToast(now);
     if (atVillageHub(s)) drawCompass();
     if (current != SceneId::Mosque) drawJamaahBanner();

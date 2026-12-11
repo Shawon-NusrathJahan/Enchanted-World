@@ -323,6 +323,7 @@ void bulb(float x, float y, float r, const Color& c, bool lit)
     }
 }
 bool eveningLights() { return theme::cur().windowsLit > 0.5f; }
+bool peopleAway = false;              // congregation time: nobody outside (band, detective, postman too)
 
 // THE village landmark: a tall clock tower with a bell in an open belfry, on a small hall
 void drawClockTower(float x, float y, float w, double time)
@@ -496,14 +497,14 @@ void drawStage(float x, float y, float w, float t)
     setColor(rgb(0.85f, 0.25f, 0.35f)); quad(-0.90f, 1.10f, 0.90f, 1.10f, 0.75f, 1.35f, -0.75f, 1.35f);
     for (int i = 0; i < 7; i++) bulb(-0.70f + i * 0.233f, 1.08f, 0.03f, rgb(1.0f, 0.9f, 0.4f), lit);
     const Color mc[3] = {rgb(0.95f, 0.75f, 0.20f), rgb(0.30f, 0.60f, 0.95f), rgb(0.45f, 0.80f, 0.40f)};
-    for (int m = 0; m < 3; m++)                                     // the band: bobbing to the music
+    for (int m = 0; m < 3 && !peopleAway; m++)                      // the band: bobbing to the music                                    // the band: bobbing to the music
     {
         const float mx = -0.40f + m * 0.40f, b = 0.04f * std::fabs(std::sin(t * 4.0f + m));
         setColor(mc[m]); rect(mx - 0.09f, 0.25f + b, mx + 0.09f, 0.60f + b);
         setColor(rgb(0.98f, 0.82f, 0.68f)); circle(mx, 0.70f + b, 0.08f, 10);
         setColor(rgb(0.85f, 0.65f, 0.25f)); thickLine(mx + 0.05f, 0.45f + b, mx + 0.22f, 0.55f + b, 0.04f);
     }
-    for (int n = 0; n < 3; n++)                                      // music notes drifting up
+        for (int n = 0; n < 3 && !peopleAway; n++)                       // music notes drifting up
     {
         const float ph = fract(t * 0.5f + n / 3.0f);
         setColor(rgb(0.15f, 0.15f, 0.25f, 1.0f - ph)); circle(-0.3f + 0.3f * n + 0.1f * std::sin(ph * 6.0f), 1.0f + 0.8f * ph, 0.05f, 8);
@@ -578,6 +579,7 @@ void drawDetective(float x, float y, float w, float t)
     glPopMatrix();
     glPopMatrix();
     // the detective at the door: long coat + deerstalker hat, looking around
+    if (peopleAway) return;
     const float s = w * 0.85f, px = x + 0.55f * w, dir = std::sin(t * 0.5f) > 0 ? 1.0f : -1.0f;
     setColor(rgb(0.55f, 0.42f, 0.28f)); quad(px - 0.10f * s, y, px + 0.10f * s, y, px + 0.07f * s, y + 0.42f * s, px - 0.07f * s, y + 0.42f * s);
     setColor(rgb(0.98f, 0.82f, 0.68f)); circle(px, y + 0.50f * s, 0.07f * s, 10);
@@ -710,6 +712,7 @@ void drawPostOffice(float x, float y, float w, float t)
     setColor(rgb(1, 1, 1)); rect(-0.24f, 0.27f, -0.04f, 0.39f); setColor(postRed); tri(-0.24f, 0.39f, -0.04f, 0.39f, -0.14f, 0.33f);
     setColor(rgb(0.12f, 0.12f, 0.14f)); circle(-0.24f, 0.05f, 0.07f, 10); circle(0.26f, 0.05f, 0.07f, 10);
     glPopMatrix();
+    if (!peopleAway)
     {
         const float s = w * 0.85f, px = x - 0.80f * w + 0.25f * w * std::sin(t * 0.4f), dir = std::cos(t * 0.4f) > 0 ? 1.0f : -1.0f;
         const float step = 0.02f * s * std::sin(t * 6.0f);
@@ -1125,6 +1128,8 @@ void drawVillageLive(double time, bool still, float mx, float my)
     const float hour = theme::localHour();
     // congregation time: the whole village is at the mosque, nobody is out anywhere else
     const bool  jamaah = mosque::jamaahNow().active;
+    peopleAway = jamaah;
+    const float tr = jamaah ? 0.0f : t;                                  // the rides stand still, empty
     const float streetCrowd = jamaah ? 0.0f : fair::villageCrowd(hour), fairCrowdNow = jamaah ? 0.0f : fair::fairCrowd(hour);
     const bool  kidsOut = streetCrowd > 0.3f && hour >= 7.0f && hour < 18.5f;
     auto out = [](float crowd, uint32_t id) { return cg::hashU(id * 2654435761u + 5u) < crowd; };
@@ -1197,10 +1202,10 @@ void drawVillageLive(double time, bool still, float mx, float my)
 
     // ---- the village fair (positions relative to world::FAIR_X) ----
     const float FDX = world::FAIR_X - 0.40f;
-    add(-0.255f, [=]() { drawFerrisWheel(0.56f + FDX, -0.255f, 0.100f * S(-0.255f), t); });
-    add(-0.345f, [=]() { drawCarousel(0.23f + FDX, -0.345f, 0.075f * S(-0.345f), t); });
+    add(-0.255f, [=]() { drawFerrisWheel(0.56f + FDX, -0.255f, 0.100f * S(-0.255f), tr); });
+    add(-0.345f, [=]() { drawCarousel(0.23f + FDX, -0.345f, 0.075f * S(-0.345f), tr); });
+    add(-0.245f, [=]() { drawChairSwing(0.36f + FDX, -0.245f, 0.062f * S(-0.245f), tr); });
     add(-0.415f, [=]() { drawBigTop(0.47f + FDX, -0.415f, 0.080f * S(-0.415f), t); });
-    add(-0.245f, [=]() { drawChairSwing(0.36f + FDX, -0.245f, 0.062f * S(-0.245f), t); });
     add(-0.255f, [=]() { drawHelterSkelter(0.16f + FDX, -0.255f, 0.050f * S(-0.255f), t); });
     add(-0.335f, [=]() { drawStage(0.66f + FDX, -0.335f, 0.050f * S(-0.335f), t); });
     add(-0.465f, [=]() { drawFairArch(0.34f + FDX, -0.465f, 0.050f * S(-0.465f), t); });
