@@ -214,7 +214,8 @@ bool hubClick(const char* placeName, double now)
         if (!p.visitable) { showToast(p.name, now); return true; }
         switch (p.kind)
         {
-        case world::PlaceKind::Garden:     continueFilm(); break;            // the film zooms into the garden
+        // case world::PlaceKind::Garden:     continueFilm(); break;            // the film zooms into the garden
+        case world::PlaceKind::Garden:     jumpToPhase(PHASE_LIVING_GARDEN, now); break;   // straight into the garden, like the other places
         case world::PlaceKind::Playground: current = SceneId::Playground; break;
         case world::PlaceKind::Station:    current = SceneId::Station; break;
         case world::PlaceKind::Hospital:   current = SceneId::HospitalOutside; break;

@@ -250,7 +250,7 @@ The village is drawn on the plateau layer of the film (layer depth f = 0.55). In
 
 | Place | Position (x, y) | Visitable | Notes |
 |---|---|---|---|
-| The Garden (cottage) | (−0.345, −0.255) | yes | North-east of the pond; the film zooms into it. |
+| The Garden (cottage) | (−0.345, −0.255) | yes | North-east of the pond; a click opens the garden straight away. |
 | Playground | (0.035, −0.66) | yes | Front of the village. |
 | Railway Station | (0.56, −0.085) | yes | On the railway line (y −0.105). |
 | Hospital | (0.76, −0.48) | yes | Right side. |
@@ -352,8 +352,8 @@ enum class Where { Garden, Playground, Station, Hospital, Fair, COUNT };
 | `PHASE_TITLE` | – | Title screen. The "Enchanted World" logo appears letter by letter (3.6 s), then everything is still until the first click. |
 | `PHASE_OPENING` | 0.0 | Logo fades out (by 1.8 s); the camera flies to several mountain peaks. |
 | `PHASE_REVEAL` | 14.6 | The two great mountain ranges part left and right; the village on its plateau appears. |
-| `PHASE_JOURNEY` | 20.4 | The village is fully revealed. **The film waits here** (village hub) until a place is clicked. Clicking the Garden continues the film. |
-| `PHASE_GARDEN_REVEAL` | 27.4 | The camera zooms into the garden cottage; the village frame dissolves into the garden. |
+| `PHASE_JOURNEY` | 20.4 | The village is fully revealed. **The film waits here** (village hub) until a place is clicked. Clicking the Garden jumps straight to the living garden, like every other place. |
+| `PHASE_GARDEN_REVEAL` | 27.4 | The camera zooms into the garden cottage; the village frame dissolves into the garden. Only shown with key **4** (a click on the Garden skips it). |
 | `PHASE_LIVING_GARDEN` | 30.4 | The garden runs forever. |
 
 **Two clocks:**
@@ -379,7 +379,7 @@ The logo text is rasterised by the program's own font engine. Each letter pops i
 - **Plateau picking:** the mouse is mapped back through the inverse layer transform, so hovering and clicking buildings works while the village is zoomed.
 - **Garden zoom target:** `TARGET = COTTAGE − (1.456/8, −0.191/8)`, so the zoom lands on the cottage wherever it is placed in `world.h`.
 
-### 8.4 The dissolve into the garden
+### 8.4 The dissolve into the garden (key 4 only)
 
 `main.cpp` copies the finished village frame into a texture (`captureFrame`). It then draws the garden and lays the village texture over it with fading alpha.
 
@@ -441,7 +441,7 @@ The logo text is rasterised by the program's own font engine. Each letter pops i
 - **Click:** `scenes::hubClick(name)`:
   - **During a congregation**, anything except the mosque shows "*It is Dhuhr congregation time – only the mosque is open (m:ss left)*". The hover label says "closed: congregation time".
   - Places not built yet show the "under construction" toast.
-  - **The Garden** continues the film (zoom into the cottage).
+  - **The Garden** opens straight away (`jumpToPhase(PHASE_LIVING_GARDEN)`), with no zoom, like the other places.
   - **Playground, Railway Station, Hospital** switch scene (the hospital opens outside).
   - **Village Fair** enters the 3D fair.
   - **Mosque** opens the "Visit the Mosque" pop-up (section 15.1).
